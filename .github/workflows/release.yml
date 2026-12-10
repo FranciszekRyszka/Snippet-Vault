@@ -108,7 +108,7 @@ jobs:
           cache: 'pnpm'
 
       - name: Install Rust
-        uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable (2026-12-10)
         with:
           toolchain: stable
           # macOS runners build both architectures; Windows uses its default host target.

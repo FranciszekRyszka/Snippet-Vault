@@ -1,4 +1,4 @@
-use rusqlite::{Connection, DatabaseName, OptionalExtension, Result, params};
+use rusqlite::{Connection, MAIN_DB, OptionalExtension, Result, params};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -510,7 +510,7 @@ impl Database {
     /// backup API (safe even while the DB is in use and in WAL mode).
     pub fn backup_to(&self, dest: &Path) -> Result<()> {
         let conn = self.conn.lock().unwrap();
-        conn.backup(DatabaseName::Main, dest, None)?;
+        conn.backup(MAIN_DB, dest, None::<fn(rusqlite::backup::Progress)>)?;
         Ok(())
     }
 
@@ -522,7 +522,7 @@ impl Database {
     pub fn restore_from(&self, src: &Path) -> Result<()> {
         let mut conn = self.conn.lock().unwrap();
         conn.restore(
-            DatabaseName::Main,
+            MAIN_DB,
             src,
             None::<fn(rusqlite::backup::Progress)>,
         )?;

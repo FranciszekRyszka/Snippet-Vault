@@ -46,6 +46,14 @@ ships.
 - **Dev tooling:** vitest 4.1.12 and vite 8.4.2 (path traversal and code
   injection in the vitest mocker, launch-editor command execution on Windows,
   `server.fs` bypasses); postcss-selector-parser 6.1.6 (CPU exhaustion).
+- **Desktop: bundled SQLite 3.53 → 3.55 (rusqlite 0.32 → 0.44).** Fixes
+  CVE-2026-119375 (RUSTSEC-2026-0459): opening a crafted database file
+  together with a mismatched `-wal` file could return leftover process memory
+  in query results. Reachable through *Use existing database* and *Restore from
+  backup*. `cargo audit` now reports no vulnerabilities.
+- **CI: third-party actions pinned to commit SHAs** in every workflow
+  (`pnpm/action-setup`, `dtolnay/rust-toolchain`), so a moved tag can't change
+  what runs in CI or the release build.
 - **Rust dependencies refreshed (`cargo update`).** Fixes RustSec advisories in
   `serde_json` (stack overflow on untrusted input, RawValue validation),
   `url` (stack overflow in `Url::origin()`), `cookie` (nonce reuse after fork)
