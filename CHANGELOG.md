@@ -16,6 +16,13 @@ ships.
 ### Security
 - **zod 3.25 → 4.6.7 (high).** Fixes memory exhaustion when validating
   oversized input.
+- **Next.js 16.4.2 → 16.4.6.** Fixes seven moderate advisories: cross-user
+  cache disclosure/poisoning with `use cache`, an SVG rejection bypass in image
+  optimization, HttpOnly cookie exposure on Edge routes, and cross-client
+  response injection in self-hosted deployments. Update the sync server image.
+- **Dev tooling:** vitest 4.1.12 and vite 8.4.2 (path traversal and code
+  injection in the vitest mocker, launch-editor command execution on Windows,
+  `server.fs` bypasses); postcss-selector-parser 6.1.6 (CPU exhaustion).
 - **Rust dependencies refreshed (`cargo update`).** Fixes RustSec advisories in
   `serde_json` (stack overflow on untrusted input, RawValue validation),
   `url` (stack overflow in `Url::origin()`), `cookie` (nonce reuse after fork)
