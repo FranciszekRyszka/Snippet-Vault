@@ -71,7 +71,7 @@ ships.
 - Dependency updates: Rust `dirs` 5 → 6.
 
 ### Removed
-- **40 unused JS packages and 48 unused UI component files.** The app uses
+- **40 unused JS packages and 49 unused frontend files.** The app uses
   three of the generated shadcn/ui components (`command`, `dialog`,
   `hover-card`); the rest, their Radix/form/carousel/date-picker packages,
   and unreferenced packages (`zod`, `@hookform/resolvers`, `swr`, `date-fns`,
