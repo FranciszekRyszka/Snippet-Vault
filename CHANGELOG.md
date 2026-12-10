@@ -13,6 +13,13 @@ ships.
 
 ## [Unreleased]
 
+### Security
+- **zod 3.25 → 4.6.7 (high).** Fixes memory exhaustion when validating
+  oversized input.
+
+### Changed
+- Dependency updates: `@hookform/resolvers` 3 → 5, Rust `dirs` 5 → 6.
+
 ## [4.1.0] — 2026-10-23
 
 ### Security
