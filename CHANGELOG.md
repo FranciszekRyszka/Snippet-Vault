@@ -68,7 +68,16 @@ ships.
   and `quinn-udp` (receive-loop spin).
 
 ### Changed
-- Dependency updates: `@hookform/resolvers` 3 → 5, Rust `dirs` 5 → 6.
+- Dependency updates: Rust `dirs` 5 → 6.
+
+### Removed
+- **40 unused JS packages and 48 unused UI component files.** The app uses
+  three of the generated shadcn/ui components (`command`, `dialog`,
+  `hover-card`); the rest, their Radix/form/carousel/date-picker packages,
+  and unreferenced packages (`zod`, `@hookform/resolvers`, `swr`, `date-fns`,
+  `@tailwindcss/postcss`, the now Rust-only `@tauri-apps/plugin-dialog` and
+  `@tauri-apps/plugin-http`) are gone. Smaller install and attack surface; no
+  behaviour change.
 - Tauri 2.11 → 2.13 with its plugins (dialog 2.9, http 2.10, opener 2.7,
   process 2.4, updater 2.14, global-shortcut 2.4), updated together on the Rust
   and JS sides so their versions stay matched.
