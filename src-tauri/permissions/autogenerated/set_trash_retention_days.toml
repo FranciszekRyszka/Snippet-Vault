@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-set-trash-retention-days"
+description = "Enables the set_trash_retention_days command without any pre-configured scope."
+commands.allow = ["set_trash_retention_days"]
+
+[[permission]]
+identifier = "deny-set-trash-retention-days"
+description = "Denies the set_trash_retention_days command without any pre-configured scope."
+commands.deny = ["set_trash_retention_days"]

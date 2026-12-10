@@ -483,6 +483,450 @@
       "description": "Permission identifier",
       "oneOf": [
         {
+          "description": "Enables the ai_request command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-ai-request",
+          "markdownDescription": "Enables the ai_request command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the apply_sync_records command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-apply-sync-records",
+          "markdownDescription": "Enables the apply_sync_records command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the backup_database command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-backup-database",
+          "markdownDescription": "Enables the backup_database command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the backup_to_folder command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-backup-to-folder",
+          "markdownDescription": "Enables the backup_to_folder command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the clear_remote_config command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-clear-remote-config",
+          "markdownDescription": "Enables the clear_remote_config command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the create_snippet command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-create-snippet",
+          "markdownDescription": "Enables the create_snippet command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the delete_snippet command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-delete-snippet",
+          "markdownDescription": "Enables the delete_snippet command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the diagnose_connection command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-diagnose-connection",
+          "markdownDescription": "Enables the diagnose_connection command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the get_ai_settings command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-get-ai-settings",
+          "markdownDescription": "Enables the get_ai_settings command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the get_all_for_sync command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-get-all-for-sync",
+          "markdownDescription": "Enables the get_all_for_sync command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the get_backup_settings command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-get-backup-settings",
+          "markdownDescription": "Enables the get_backup_settings command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the get_backups_dir command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-get-backups-dir",
+          "markdownDescription": "Enables the get_backups_dir command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the get_database_path command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-get-database-path",
+          "markdownDescription": "Enables the get_database_path command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the get_deleted command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-get-deleted",
+          "markdownDescription": "Enables the get_deleted command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the get_device_name command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-get-device-name",
+          "markdownDescription": "Enables the get_device_name command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the get_init_status command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-get-init-status",
+          "markdownDescription": "Enables the get_init_status command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the get_quick_capture_settings command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-get-quick-capture-settings",
+          "markdownDescription": "Enables the get_quick_capture_settings command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the get_remote_config command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-get-remote-config",
+          "markdownDescription": "Enables the get_remote_config command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the get_revisions command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-get-revisions",
+          "markdownDescription": "Enables the get_revisions command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the get_snippets command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-get-snippets",
+          "markdownDescription": "Enables the get_snippets command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the get_trash_retention_days command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-get-trash-retention-days",
+          "markdownDescription": "Enables the get_trash_retention_days command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the initialize_new_db command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-initialize-new-db",
+          "markdownDescription": "Enables the initialize_new_db command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the open_backups_dir command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-open-backups-dir",
+          "markdownDescription": "Enables the open_backups_dir command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the purge_deleted command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-purge-deleted",
+          "markdownDescription": "Enables the purge_deleted command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the record_copy command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-record-copy",
+          "markdownDescription": "Enables the record_copy command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the restore_from_backup command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-restore-from-backup",
+          "markdownDescription": "Enables the restore_from_backup command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the restore_snippet command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-restore-snippet",
+          "markdownDescription": "Enables the restore_snippet command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the rewrite_tag command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-rewrite-tag",
+          "markdownDescription": "Enables the rewrite_tag command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the set_ai_settings command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-set-ai-settings",
+          "markdownDescription": "Enables the set_ai_settings command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the set_backup_settings command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-set-backup-settings",
+          "markdownDescription": "Enables the set_backup_settings command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the set_device_name command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-set-device-name",
+          "markdownDescription": "Enables the set_device_name command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the set_favorite command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-set-favorite",
+          "markdownDescription": "Enables the set_favorite command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the set_quick_capture_settings command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-set-quick-capture-settings",
+          "markdownDescription": "Enables the set_quick_capture_settings command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the set_remote_config command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-set-remote-config",
+          "markdownDescription": "Enables the set_remote_config command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the set_trash_retention_days command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-set-trash-retention-days",
+          "markdownDescription": "Enables the set_trash_retention_days command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the update_snippet command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-update-snippet",
+          "markdownDescription": "Enables the update_snippet command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the use_existing_db command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-use-existing-db",
+          "markdownDescription": "Enables the use_existing_db command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the ai_request command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-ai-request",
+          "markdownDescription": "Denies the ai_request command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the apply_sync_records command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-apply-sync-records",
+          "markdownDescription": "Denies the apply_sync_records command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the backup_database command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-backup-database",
+          "markdownDescription": "Denies the backup_database command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the backup_to_folder command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-backup-to-folder",
+          "markdownDescription": "Denies the backup_to_folder command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the clear_remote_config command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-clear-remote-config",
+          "markdownDescription": "Denies the clear_remote_config command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the create_snippet command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-create-snippet",
+          "markdownDescription": "Denies the create_snippet command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the delete_snippet command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-delete-snippet",
+          "markdownDescription": "Denies the delete_snippet command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the diagnose_connection command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-diagnose-connection",
+          "markdownDescription": "Denies the diagnose_connection command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the get_ai_settings command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-get-ai-settings",
+          "markdownDescription": "Denies the get_ai_settings command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the get_all_for_sync command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-get-all-for-sync",
+          "markdownDescription": "Denies the get_all_for_sync command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the get_backup_settings command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-get-backup-settings",
+          "markdownDescription": "Denies the get_backup_settings command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the get_backups_dir command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-get-backups-dir",
+          "markdownDescription": "Denies the get_backups_dir command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the get_database_path command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-get-database-path",
+          "markdownDescription": "Denies the get_database_path command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the get_deleted command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-get-deleted",
+          "markdownDescription": "Denies the get_deleted command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the get_device_name command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-get-device-name",
+          "markdownDescription": "Denies the get_device_name command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the get_init_status command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-get-init-status",
+          "markdownDescription": "Denies the get_init_status command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the get_quick_capture_settings command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-get-quick-capture-settings",
+          "markdownDescription": "Denies the get_quick_capture_settings command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the get_remote_config command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-get-remote-config",
+          "markdownDescription": "Denies the get_remote_config command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the get_revisions command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-get-revisions",
+          "markdownDescription": "Denies the get_revisions command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the get_snippets command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-get-snippets",
+          "markdownDescription": "Denies the get_snippets command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the get_trash_retention_days command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-get-trash-retention-days",
+          "markdownDescription": "Denies the get_trash_retention_days command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the initialize_new_db command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-initialize-new-db",
+          "markdownDescription": "Denies the initialize_new_db command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the open_backups_dir command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-open-backups-dir",
+          "markdownDescription": "Denies the open_backups_dir command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the purge_deleted command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-purge-deleted",
+          "markdownDescription": "Denies the purge_deleted command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the record_copy command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-record-copy",
+          "markdownDescription": "Denies the record_copy command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the restore_from_backup command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-restore-from-backup",
+          "markdownDescription": "Denies the restore_from_backup command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the restore_snippet command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-restore-snippet",
+          "markdownDescription": "Denies the restore_snippet command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the rewrite_tag command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-rewrite-tag",
+          "markdownDescription": "Denies the rewrite_tag command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the set_ai_settings command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-set-ai-settings",
+          "markdownDescription": "Denies the set_ai_settings command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the set_backup_settings command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-set-backup-settings",
+          "markdownDescription": "Denies the set_backup_settings command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the set_device_name command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-set-device-name",
+          "markdownDescription": "Denies the set_device_name command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the set_favorite command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-set-favorite",
+          "markdownDescription": "Denies the set_favorite command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the set_quick_capture_settings command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-set-quick-capture-settings",
+          "markdownDescription": "Denies the set_quick_capture_settings command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the set_remote_config command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-set-remote-config",
+          "markdownDescription": "Denies the set_remote_config command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the set_trash_retention_days command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-set-trash-retention-days",
+          "markdownDescription": "Denies the set_trash_retention_days command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the update_snippet command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-update-snippet",
+          "markdownDescription": "Denies the update_snippet command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the use_existing_db command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-use-existing-db",
+          "markdownDescription": "Denies the use_existing_db command without any pre-configured scope."
+        },
+        {
           "description": "Default core plugins set.\n#### This default permission set includes:\n\n- `core:path:default`\n- `core:event:default`\n- `core:window:default`\n- `core:webview:default`\n- `core:app:default`\n- `core:image:default`\n- `core:resources:default`\n- `core:menu:default`\n- `core:tray:default`",
           "type": "string",
           "const": "core:default",

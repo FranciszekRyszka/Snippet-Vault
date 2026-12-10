@@ -1,6 +1,16 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { createRateLimiter } from "@/lib/rate-limit";
+import {
+  hasJsonBodyOrNone,
+  isAllowedHost,
+  isAllowedOrigin,
+  isStrongToken,
+  isUnsafeMethod,
+  MIN_STRONG_TOKEN_LEN,
+  parseAllowedHosts,
+  rateLimitKey,
+} from "@/lib/request-guard";
 
 // Token gate for the self-hosted sync server.
 //
@@ -27,6 +37,12 @@ import { createRateLimiter } from "@/lib/rate-limit";
 const TOKEN = process.env.SNIPVAULT_TOKEN;
 const IS_PROD = process.env.NODE_ENV === "production";
 const ALLOW_NO_AUTH = process.env.SNIPVAULT_ALLOW_NO_AUTH === "1";
+// Set only when a reverse proxy in front overwrites/appends X-Forwarded-For;
+// otherwise that header is client-controlled (see lib/request-guard.ts).
+const TRUST_PROXY = process.env.SNIPVAULT_TRUST_PROXY === "1";
+// Extra hostnames an unauthenticated server answers to (DNS-rebinding guard);
+// localhost and IP literals are always accepted.
+const ALLOWED_HOSTS = parseAllowedHosts(process.env.SNIPVAULT_ALLOWED_HOSTS);
 
 // User ids become path segments (data/users/<user>/), so they're strictly
 // validated. Mirrors USER_ID_RE in lib/db.ts.
@@ -115,10 +131,29 @@ if (MULTI_USER) {
   }
 }
 
-// In-memory sliding-window limiter on *failed* auth attempts, keyed by client
-// IP, to blunt brute force against a weak token. Valid clients never record a
-// failure, so honest sync traffic is never throttled. State lives in this Edge
-// isolate (fine for a single-instance homeserver — see lib/rate-limit.ts).
+// Short tokens still work, but they can be brute-forced, so they stay behind the
+// rate limiter even when valid. Name the affected users (never the tokens).
+{
+  const weak = MULTI_USER
+    ? TOKENS.filter((t) => !isStrongToken(t.token)).map((t) => `"${t.user}"`)
+    : TOKEN && !isStrongToken(TOKEN)
+      ? ["SNIPVAULT_TOKEN"]
+      : [];
+  if (weak.length) {
+    console.warn(
+      `[SnipVault] Weak token(s) for ${weak.join(", ")}: shorter than ` +
+        `${MIN_STRONG_TOKEN_LEN} characters. Use a long random value ` +
+        "(e.g. `openssl rand -base64 32`)."
+    );
+  }
+}
+
+// In-memory sliding-window limiter on *failed* auth attempts, to blunt brute
+// force against a weak token. Keyed per client only behind a trusted proxy,
+// otherwise one global bucket (see rateLimitKey). A valid strong token bypasses
+// it entirely, so honest sync traffic is never throttled or locked out. State
+// lives in this server process (fine for a single-instance homeserver — see
+// lib/rate-limit.ts).
 const RATE_MAX = Number(process.env.SNIPVAULT_RATELIMIT_MAX) || 20;
 const RATE_WINDOW_MS =
   Number(process.env.SNIPVAULT_RATELIMIT_WINDOW_MS) || 60_000;
@@ -126,22 +161,6 @@ const authFailures = createRateLimiter({
   max: RATE_MAX,
   windowMs: RATE_WINDOW_MS,
 });
-
-// Best-effort client identity for rate-limiting: the LAST x-forwarded-for hop.
-// A reverse proxy in front (nginx `$proxy_add_x_forwarded_for`, Caddy, Traefik)
-// appends the address it actually saw, so the rightmost entry is the one the
-// client can't forge. The leftmost entries are whatever the client sent — keying
-// on those let an attacker rotate the header and get a fresh bucket per guess.
-// Without a proxy every caller shares one "global" bucket, which still bounds
-// the total guess rate.
-function clientKey(request: NextRequest): string {
-  const xff = request.headers.get("x-forwarded-for");
-  if (xff) {
-    const last = xff.split(",").pop()?.trim();
-    if (last) return last;
-  }
-  return "global";
-}
 
 // Length-aware constant-time comparison. Runs in the Edge runtime, so it uses
 // TextEncoder rather than Node's Buffer/crypto. It always scans the full length
@@ -261,41 +280,75 @@ export function proxy(request: NextRequest) {
     );
   }
 
-  // No auth configured but allowed (local dev, or explicit no-auth opt-in) →
-  // pass through. Still strip any inbound user header so it can't be spoofed.
+  // No auth configured but allowed (local dev, or explicit no-auth opt-in).
+  // Without a token, nothing stops a web page the user visits from calling this
+  // server, so refuse rebinding hosts and cross-site writes.
   if (!TOKEN && !MULTI_USER) {
-    return passThrough(request, null);
+    const host = request.headers.get("host");
+    if (!isAllowedHost(host, ALLOWED_HOSTS)) {
+      return NextResponse.json(
+        { error: "Host not allowed. Add it to SNIPVAULT_ALLOWED_HOSTS." },
+        { status: 403 }
+      );
+    }
+    if (
+      isUnsafeMethod(request.method) &&
+      !isAllowedOrigin(request.headers.get("origin"), host)
+    ) {
+      return NextResponse.json({ error: "Cross-origin request refused" }, { status: 403 });
+    }
+    return requireJsonBody(request) ?? passThrough(request, null);
   }
-
-  // Throttle brute force before doing any token work.
-  const key = clientKey(request);
-  const limited = authFailures.isLimited(key);
-  if (limited.limited) return tooManyRequests(limited.retryAfterMs);
 
   const header = request.headers.get("authorization") ?? "";
   const prefix = "Bearer ";
   const presented = header.startsWith(prefix) ? header.slice(prefix.length) : "";
 
+  // Resolve the presented token. Scan the whole list — no early return — so
+  // timing doesn't reveal which (or whether any) token matched.
+  let matched: { user: string | null; token: string } | null = null;
   if (MULTI_USER) {
-    // Scan the whole list — no early return — so timing doesn't reveal which
-    // (or whether any) token matched. Record the last match's user.
-    let matched: string | null = null;
     for (const entry of TOKENS) {
-      if (timingSafeEqual(presented, entry.token)) matched = entry.user;
+      if (timingSafeEqual(presented, entry.token)) matched = entry;
     }
-    if (matched === null) {
-      authFailures.recordFailure(key);
-      return unauthorized();
-    }
-    return passThrough(request, matched);
+  } else if (header.startsWith(prefix) && timingSafeEqual(presented, TOKEN!)) {
+    matched = { user: null, token: TOKEN! };
   }
 
-  // Single-tenant: compare against the one configured token.
-  if (!header.startsWith(prefix) || !timingSafeEqual(presented, TOKEN!)) {
+  // A valid strong token always gets through, so failed guesses from anyone
+  // else can never lock a legitimate client out.
+  if (matched && isStrongToken(matched.token)) {
+    return requireJsonBody(request) ?? passThrough(request, matched.user);
+  }
+
+  // Throttle brute force. Weak tokens stay behind the limiter even when valid.
+  const key = rateLimitKey(request.headers.get("x-forwarded-for"), TRUST_PROXY);
+  const limited = authFailures.isLimited(key);
+  if (limited.limited) return tooManyRequests(limited.retryAfterMs);
+
+  if (!matched) {
     authFailures.recordFailure(key);
     return unauthorized();
   }
-  return passThrough(request, null);
+  return requireJsonBody(request) ?? passThrough(request, matched.user);
+}
+
+// Every route parses JSON; reject a state-changing request whose body is
+// declared as anything else (an HTML form can't send application/json, so this
+// also forces a CORS preflight on cross-site attempts).
+function requireJsonBody(request: NextRequest): NextResponse | null {
+  if (!isUnsafeMethod(request.method)) return null;
+  const ok = hasJsonBodyOrNone(
+    request.headers.get("content-type"),
+    request.headers.get("content-length"),
+    request.headers.get("transfer-encoding")
+  );
+  return ok
+    ? null
+    : NextResponse.json(
+        { error: "Content-Type must be application/json" },
+        { status: 415 }
+      );
 }
 
 // Guard the API surface, plus the root page (swapped for a status page on a

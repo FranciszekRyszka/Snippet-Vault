@@ -89,44 +89,32 @@ export async function aiComplete(system: string, user: string): Promise<string> 
   if (!settings.has_key) {
     throw new Error("Add an AI provider key in Settings → AI assistant first.");
   }
-  const key = await invoke<string>("get_ai_key");
-  if (!key) {
-    throw new Error("No AI key is configured.");
-  }
 
-  const url = `${settings.base_url.replace(/\/+$/, "")}/chat/completions`;
-  const { fetch: tauriFetch } = await import("@tauri-apps/plugin-http");
-
-  let res: Response;
+  // The Rust side attaches the key from the OS keyring and only sends it to an
+  // allowed endpoint (https, or http on a local/private host), so the key never
+  // reaches this webview. Its errors are already user-facing messages.
+  let res: { status: number; json: unknown };
   try {
-    res = await tauriFetch(url, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${key}`,
-      },
-      body: JSON.stringify(buildChatBody(settings.model, system, user)),
+    res = await invoke<{ status: number; json: unknown }>("ai_request", {
+      body: buildChatBody(settings.model, system, user),
     });
-  } catch {
-    throw new Error("Couldn't reach the AI provider. Check the endpoint URL.");
+  } catch (e) {
+    throw new Error(typeof e === "string" ? e : "Couldn't reach the AI provider. Check the endpoint URL.");
   }
 
-  let json: unknown;
-  try {
-    json = await res.json();
-  } catch {
-    if (!res.ok) throw new Error(`AI provider error (HTTP ${res.status}).`);
+  const ok = res.status >= 200 && res.status < 300;
+  if (res.json === null || res.json === undefined) {
+    if (!ok) throw new Error(`AI provider error (HTTP ${res.status}).`);
     throw new Error("The AI provider returned an unreadable response.");
   }
-  if (!res.ok) {
-    // Prefer the provider's own error message when present.
+  if (!ok) {
     try {
-      return parseChatResponse(json);
+      return parseChatResponse(res.json);
     } catch (e) {
       throw e instanceof Error ? e : new Error(`AI provider error (HTTP ${res.status}).`);
     }
   }
-  return parseChatResponse(json);
+  return parseChatResponse(res.json);
 }
 
 // ---- Task prompts ----------------------------------------------------------

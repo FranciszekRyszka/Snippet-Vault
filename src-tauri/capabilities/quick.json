@@ -1,10 +1,15 @@
 {
   "$schema": "https://schemas.tauri.app/config/2/capability.json",
   "identifier": "quick",
-  "description": "Capability for the quick-capture pop-up window. It invokes the app's own snippet commands and hides itself (Esc / after save); it needs none of the main window's dialog/updater/opener/http access.",
-  "windows": ["quick"],
+  "description": "Capability for the quick-capture pop-up window. It searches, creates and records copies of snippets, and hides itself (Esc / after save). The app-command manifest in build.rs makes this list binding: it can't call backup, settings, secret or sync commands, and it has none of the main window's dialog/updater/opener/http access.",
+  "windows": [
+    "quick"
+  ],
   "permissions": [
     "core:default",
-    "core:window:allow-hide"
+    "core:window:allow-hide",
+    "allow-get-snippets",
+    "allow-create-snippet",
+    "allow-record-copy"
   ]
 }

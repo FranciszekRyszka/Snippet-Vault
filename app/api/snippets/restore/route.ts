@@ -11,6 +11,12 @@ import {
   sanitizeIcon,
   sanitizeDevice,
   validTimestampOr,
+  readJsonBody,
+  snippetFieldsError,
+  clampFutureTimestamp,
+  formatDbTimestamp,
+  MAX_SNIPPET_BODY_BYTES,
+  MAX_UUID_LEN,
 } from "@/lib/api-utils";
 
 const validLanguages = new Set<string>(LANGUAGES.map((l) => l.value));
@@ -24,7 +30,11 @@ const validLanguages = new Set<string>(LANGUAGES.map((l) => l.value));
 export async function POST(request: Request) {
   const db = dbForRequest(request);
   try {
-    const body = await request.json();
+    const parsed = await readJsonBody(request, MAX_SNIPPET_BODY_BYTES);
+    if (!parsed.ok) {
+      return NextResponse.json({ error: parsed.error }, { status: parsed.status });
+    }
+    const body = (parsed.body ?? {}) as Record<string, unknown>;
     const {
       uuid,
       title,
@@ -49,6 +59,9 @@ export async function POST(request: Request) {
     // Fast path for undo-after-delete: the row is only soft-deleted, so clear
     // its tombstone in place. This keeps the same uuid, so the undelete syncs
     // as an ordinary update rather than creating a duplicate on other machines.
+    if (typeof uuid === "string" && uuid.length > MAX_UUID_LEN) {
+      return NextResponse.json({ error: "Invalid uuid" }, { status: 400 });
+    }
     if (typeof uuid === "string" && uuid) {
       const undelete = db
         .prepare(
@@ -63,25 +76,9 @@ export async function POST(request: Request) {
       }
     }
 
-    if (
-      typeof title !== "string" ||
-      !title ||
-      typeof code !== "string" ||
-      !code ||
-      typeof language !== "string" ||
-      !validLanguages.has(language)
-    ) {
-      return NextResponse.json(
-        { error: "A valid snippet is required" },
-        { status: 400 }
-      );
-    }
-
-    if (title.length > 255) {
-      return NextResponse.json(
-        { error: "Title must be 255 characters or fewer" },
-        { status: 400 }
-      );
+    const invalid = snippetFieldsError({ title, code, language, description }, validLanguages);
+    if (invalid) {
+      return NextResponse.json({ error: invalid }, { status: 400 });
     }
 
     const sanitizedTags = sanitizeTags(tags);
@@ -99,9 +96,9 @@ export async function POST(request: Request) {
         ? Math.max(0, Math.floor(copy_count))
         : 0;
 
-    const now = new Date().toISOString().slice(0, 19).replace("T", " ");
-    const createdAt = validTimestampOr(created_at, now);
-    const updatedAt = validTimestampOr(updated_at, now);
+    const now = formatDbTimestamp(Date.now());
+    const createdAt = clampFutureTimestamp(validTimestampOr(created_at, now) ?? now);
+    const updatedAt = clampFutureTimestamp(validTimestampOr(updated_at, now) ?? now);
     const lastUsedAt = validTimestampOr(last_used_at, null);
 
     const stmt = db.prepare(`

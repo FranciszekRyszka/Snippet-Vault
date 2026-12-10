@@ -582,8 +582,14 @@ fn set_ai_settings(
     model: String,
     api_key: Option<String>,
 ) -> Result<(), String> {
+    let base_url = base_url.trim().trim_end_matches('/').to_string();
+    // Refuse an endpoint the key mustn't be sent to (public http://) up front,
+    // rather than failing later on every request.
+    if !base_url.is_empty() {
+        validation::ai_endpoint_allows_key(&base_url)?;
+    }
     let mut cfg = load_config();
-    cfg.ai_base_url = base_url.trim().trim_end_matches('/').to_string();
+    cfg.ai_base_url = base_url;
     cfg.ai_model = model.trim().to_string();
     save_config(&cfg)?;
     if let Some(key) = api_key {
@@ -597,12 +603,57 @@ fn set_ai_settings(
     Ok(())
 }
 
-/// Return the stored AI key to the (trusted) app webview so it can call the
-/// configured endpoint directly through the Tauri HTTP plugin (which bypasses
-/// browser CORS). Empty string when none is set.
+/// The AI provider's reply: HTTP status plus the parsed JSON body (`None` when
+/// the body isn't JSON). The webview builds the request body and interprets the
+/// reply (lib/ai.ts); only this command ever touches the API key.
+#[derive(Serialize)]
+struct AiResponse {
+    status: u16,
+    json: Option<serde_json::Value>,
+}
+
+/// Send a chat-completions request to the configured AI endpoint. The key is
+/// read from the OS keyring and attached here, so it never reaches the webview,
+/// and it is only ever sent to an endpoint `ai_endpoint_allows_key` accepts.
 #[tauri::command]
-fn get_ai_key() -> String {
-    read_ai_key_from_keyring().unwrap_or_default()
+async fn ai_request(body: serde_json::Value) -> Result<AiResponse, String> {
+    use std::time::Duration;
+    use tauri_plugin_http::reqwest;
+
+    let cfg = load_config();
+    let base = if cfg.ai_base_url.is_empty() {
+        DEFAULT_AI_BASE_URL.to_string()
+    } else {
+        cfg.ai_base_url
+    };
+    validation::ai_endpoint_allows_key(&base)?;
+    let key = read_ai_key_from_keyring()
+        .filter(|k| !k.is_empty())
+        .ok_or("Add an AI provider key in Settings → AI assistant first.")?;
+    let url = format!("{}/chat/completions", base.trim_end_matches('/'));
+    let payload = serde_json::to_vec(&body).map_err(|e| e.to_string())?;
+
+    // No redirects: a redirect could carry the Authorization header to a host
+    // (or scheme) the endpoint check never saw.
+    let client = reqwest::Client::builder()
+        .timeout(Duration::from_secs(120))
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+        .map_err(|e| e.to_string())?;
+    let res = client
+        .post(&url)
+        .header("Content-Type", "application/json")
+        .bearer_auth(key)
+        .body(payload)
+        .send()
+        .await
+        .map_err(|_| "Couldn't reach the AI provider. Check the endpoint URL.".to_string())?;
+    let status = res.status().as_u16();
+    let bytes = res.bytes().await.map_err(|e| e.to_string())?;
+    Ok(AiResponse {
+        status,
+        json: serde_json::from_slice(&bytes).ok(),
+    })
 }
 
 /// Return the saved sync server, if the app is configured to use one. The
@@ -1180,7 +1231,7 @@ pub fn run() {
             set_device_name,
             get_ai_settings,
             set_ai_settings,
-            get_ai_key,
+            ai_request,
             restore_from_backup,
             open_backups_dir,
             get_remote_config,

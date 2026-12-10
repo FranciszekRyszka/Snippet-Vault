@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-initialize-new-db"
+description = "Enables the initialize_new_db command without any pre-configured scope."
+commands.allow = ["initialize_new_db"]
+
+[[permission]]
+identifier = "deny-initialize-new-db"
+description = "Denies the initialize_new_db command without any pre-configured scope."
+commands.deny = ["initialize_new_db"]

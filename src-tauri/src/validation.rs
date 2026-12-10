@@ -211,3 +211,84 @@ pub fn sanitize_sync_record(mut r: SyncRecord) -> SyncRecord {
         .filter(|ts| chrono::NaiveDateTime::parse_from_str(ts, TIMESTAMP_FMT).is_ok());
     r
 }
+
+/// Whether the AI provider endpoint may receive the stored API key. HTTPS is
+/// always fine. Plain HTTP is allowed only for loopback and private-network hosts
+/// (local LLM servers such as Ollama or LM Studio), never for a public host,
+/// where the key would cross the internet in cleartext.
+pub fn ai_endpoint_allows_key(url: &str) -> Result<(), String> {
+    let parsed = tauri::Url::parse(url.trim())
+        .map_err(|_| "Enter a valid AI endpoint URL (https://…).".to_string())?;
+    match parsed.scheme() {
+        "https" => Ok(()),
+        "http" if is_local_host(parsed.host_str().unwrap_or_default()) => Ok(()),
+        "http" => Err(
+            "Plain http:// is only allowed for a local or private-network AI server. \
+             Use https:// for this endpoint."
+                .to_string(),
+        ),
+        _ => Err("The AI endpoint must start with https://.".to_string()),
+    }
+}
+
+fn is_local_host(host: &str) -> bool {
+    use std::net::IpAddr;
+    let host = host.trim_start_matches('[').trim_end_matches(']').to_ascii_lowercase();
+    if let Ok(ip) = host.parse::<IpAddr>() {
+        return match ip {
+            IpAddr::V4(v4) => v4.is_loopback() || v4.is_private() || v4.is_link_local(),
+            IpAddr::V6(v6) => {
+                let first = v6.segments()[0];
+                v6.is_loopback()
+                    || (first & 0xfe00) == 0xfc00 // unique local fc00::/7
+                    || (first & 0xffc0) == 0xfe80 // link-local fe80::/10
+            }
+        };
+    }
+    host == "localhost"
+        || [".localhost", ".local", ".lan", ".home.arpa", ".internal"]
+            .iter()
+            .any(|suffix| host.ends_with(suffix))
+}
+
+#[cfg(test)]
+mod ai_endpoint_tests {
+    use super::ai_endpoint_allows_key;
+
+    #[test]
+    fn https_is_always_allowed() {
+        assert!(ai_endpoint_allows_key("https://api.openai.com/v1").is_ok());
+        assert!(ai_endpoint_allows_key("https://8.8.8.8/v1").is_ok());
+    }
+
+    #[test]
+    fn http_is_allowed_for_local_and_private_hosts() {
+        for url in [
+            "http://localhost:11434/v1",
+            "http://127.0.0.1:1234/v1",
+            "http://[::1]:8080/v1",
+            "http://192.168.1.20:11434/v1",
+            "http://10.0.0.5/v1",
+            "http://172.16.3.4/v1",
+            "http://[fd00::5]/v1",
+            "http://gpu-box.local:11434/v1",
+            "http://nas.lan/v1",
+        ] {
+            assert!(ai_endpoint_allows_key(url).is_ok(), "{url}");
+        }
+    }
+
+    #[test]
+    fn http_is_refused_for_public_hosts_and_other_schemes() {
+        for url in [
+            "http://api.openai.com/v1",
+            "http://8.8.8.8/v1",
+            "http://172.32.0.1/v1",
+            "http://localhost.attacker.example/v1",
+            "ftp://example.com/v1",
+            "not a url",
+        ] {
+            assert!(ai_endpoint_allows_key(url).is_err(), "{url}");
+        }
+    }
+}
