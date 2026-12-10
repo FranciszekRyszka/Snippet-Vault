@@ -1,7 +1,7 @@
 {
   "$schema": "https://schemas.tauri.app/config/2/capability.json",
   "identifier": "default",
-  "description": "Capability for the main window: the full app (all app commands, dialogs, updater, opener, http).",
+  "description": "Capability for the main window: the app's own commands, the updater, process restart and opening http(s) links. File dialogs and sync/AI HTTP requests run in Rust, so the webview gets no dialog or http plugin access.",
   "windows": [
     "main"
   ],
@@ -20,9 +20,10 @@
     "allow-restore-snippet",
     "allow-get-init-status",
     "allow-initialize-new-db",
-    "allow-use-existing-db",
+    "allow-create-db-with-dialog",
+    "allow-use-existing-db-with-dialog",
     "allow-get-database-path",
-    "allow-backup-database",
+    "allow-backup-database-with-dialog",
     "allow-get-backups-dir",
     "allow-backup-to-folder",
     "allow-get-backup-settings",
@@ -34,18 +35,16 @@
     "allow-get-ai-settings",
     "allow-set-ai-settings",
     "allow-ai-request",
-    "allow-restore-from-backup",
+    "allow-restore-from-backup-with-dialog",
     "allow-open-backups-dir",
-    "allow-get-remote-config",
-    "allow-diagnose-connection",
-    "allow-set-remote-config",
+    "allow-get-sync-server",
+    "allow-set-sync-server",
+    "allow-sync-now",
     "allow-clear-remote-config",
     "allow-get-all-for-sync",
     "allow-apply-sync-records",
     "allow-get-quick-capture-settings",
     "allow-set-quick-capture-settings",
-    "dialog:allow-open",
-    "dialog:allow-save",
     "updater:default",
     "process:allow-restart",
     {
@@ -56,23 +55,6 @@
         },
         {
           "url": "http://*"
-        }
-      ]
-    },
-    {
-      "identifier": "http:default",
-      "allow": [
-        {
-          "url": "http://*:*/*"
-        },
-        {
-          "url": "https://*:*/*"
-        },
-        {
-          "url": "http://*/*"
-        },
-        {
-          "url": "https://*/*"
         }
       ]
     }

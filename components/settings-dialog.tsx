@@ -22,11 +22,11 @@ import {
 } from "lucide-react";
 import {
   getDatabasePath,
-  useExistingDb,
-  backupDatabase,
+  useExistingDbWithDialog,
+  backupDatabaseWithDialog,
   getBackupsDir,
   backupToFolder,
-  restoreFromBackup,
+  restoreFromBackupWithDialog,
   openBackupsDir,
   getBackupSettings,
   setBackupSettings,
@@ -344,18 +344,11 @@ export function SettingsDialog({
     setNotice(null);
     setBusy("change");
     try {
-      const { open } = await import("@tauri-apps/plugin-dialog");
-      const selected = await open({
-        multiple: false,
-        directory: false,
-        title: "Select a SnipVault database",
-        filters: [{ name: "SQLite database", extensions: ["db", "sqlite", "sqlite3"] }],
-      });
-      if (typeof selected !== "string") {
+      const newPath = await useExistingDbWithDialog();
+      if (newPath === null) {
         setBusy(null);
         return;
       }
-      const newPath = await useExistingDb(selected);
       setDbPath(newPath);
       setNotice("Database switched.");
       onDbChanged();
@@ -371,17 +364,11 @@ export function SettingsDialog({
     setNotice(null);
     setBusy("backup");
     try {
-      const { save } = await import("@tauri-apps/plugin-dialog");
-      const dest = await save({
-        title: "Back up database",
-        defaultPath: timestampedName(),
-        filters: [{ name: "SQLite database", extensions: ["db"] }],
-      });
-      if (typeof dest !== "string") {
+      const dest = await backupDatabaseWithDialog(timestampedName());
+      if (dest === null) {
         setBusy(null);
         return;
       }
-      await backupDatabase(dest);
       setNotice(`Backup saved to ${dest}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -496,23 +483,11 @@ export function SettingsDialog({
     setError(null);
     setNotice(null);
     try {
-      const { open } = await import("@tauri-apps/plugin-dialog");
-      const selected = await open({
-        multiple: false,
-        directory: false,
-        title: "Restore from a backup",
-        defaultPath: backupsDir ?? undefined,
-        filters: [
-          { name: "SQLite database", extensions: ["db", "sqlite", "sqlite3"] },
-        ],
-      });
-      if (typeof selected !== "string") return;
-      const ok = window.confirm(
-        "Restore from this backup? It will replace your current library with the contents of the backup. This can't be undone."
-      );
-      if (!ok) return;
+      // Rust shows the file picker (opening in the backups folder) and a native
+      // confirmation before replacing anything.
       setBusy("restore");
-      await restoreFromBackup(selected);
+      const restored = await restoreFromBackupWithDialog();
+      if (!restored) return;
       setNotice("Library restored from backup.");
       onDbChanged();
     } catch (err) {

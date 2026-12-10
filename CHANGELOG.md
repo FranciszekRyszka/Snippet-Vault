@@ -39,6 +39,14 @@ ships.
 - **Desktop: the quick-capture window can only search, create and copy
   snippets.** App commands are now granted per window; previously every window
   could call every command.
+- **Desktop: file paths and the sync token stay out of the webview.** Creating,
+  opening, backing up and restoring a database now open the native file dialog
+  from Rust and use only the file picked there (restore also confirms in a
+  native dialog), so the backend no longer accepts a path from the page. Sync
+  requests are made from Rust with the token from the OS credential store; the
+  UI only ever sees the server URL. The webview no longer has file-dialog or
+  HTTP-plugin access at all. A sync server that redirects (e.g. http → https)
+  now reports the new address instead of following it.
 - **Next.js 16.4.2 → 16.4.6.** Fixes seven moderate advisories: cross-user
   cache disclosure/poisoning with `use cache`, an SVG rejection bypass in image
   optimization, HttpOnly cookie exposure on Edge routes, and cross-client

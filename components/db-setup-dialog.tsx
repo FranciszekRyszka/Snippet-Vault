@@ -9,7 +9,12 @@ import {
   Server,
   Plug,
 } from "lucide-react";
-import { initializeNewDb, useExistingDb, saveSyncServer } from "@/lib/tauri-api";
+import {
+  initializeNewDb,
+  createDbWithDialog,
+  useExistingDbWithDialog,
+  saveSyncServer,
+} from "@/lib/tauri-api";
 import { runSync } from "@/hooks/use-sync";
 
 type DbSetupDialogProps = {
@@ -37,18 +42,13 @@ export function DbSetupDialog({ onComplete }: DbSetupDialogProps) {
     setError(null);
     setBusy("new");
     try {
-      const { save } = await import("@tauri-apps/plugin-dialog");
-      const selected = await save({
-        title: "Choose where to save your new database",
-        defaultPath: "snippets.db",
-        filters: [{ name: "SQLite database", extensions: ["db", "sqlite", "sqlite3"] }],
-      });
-      if (typeof selected !== "string") {
+      // Rust shows the save dialog and creates the database at the chosen path.
+      const created = await createDbWithDialog();
+      if (created === null) {
         // User cancelled the picker.
         setBusy(null);
         return;
       }
-      await initializeNewDb(selected);
       onComplete();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -74,19 +74,13 @@ export function DbSetupDialog({ onComplete }: DbSetupDialogProps) {
     setError(null);
     setBusy("existing");
     try {
-      const { open } = await import("@tauri-apps/plugin-dialog");
-      const selected = await open({
-        multiple: false,
-        directory: false,
-        title: "Select your existing SnipVault database",
-        filters: [{ name: "SQLite database", extensions: ["db", "sqlite", "sqlite3"] }],
-      });
-      if (typeof selected !== "string") {
+      // Rust shows the open dialog and switches to the chosen file.
+      const chosen = await useExistingDbWithDialog();
+      if (chosen === null) {
         // User cancelled the picker.
         setBusy(null);
         return;
       }
-      await useExistingDb(selected);
       onComplete();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));

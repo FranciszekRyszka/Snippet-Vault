@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-use-existing-db-with-dialog"
+description = "Enables the use_existing_db_with_dialog command without any pre-configured scope."
+commands.allow = ["use_existing_db_with_dialog"]
+
+[[permission]]
+identifier = "deny-use-existing-db-with-dialog"
+description = "Denies the use_existing_db_with_dialog command without any pre-configured scope."
+commands.deny = ["use_existing_db_with_dialog"]

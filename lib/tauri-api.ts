@@ -84,9 +84,11 @@ async function invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T
 //
 // A configured sync server is NOT a live backend — it's a peer the desktop app
 // reconciles against on demand (see `syncNow`). Its config lives in the Rust
-// config.json and is cached here after the first read.
+// config.json (token in the OS credential store) and every request to it is
+// made from Rust, so the token never reaches this webview. Only the URL is
+// cached here, for display.
 
-export type SyncServer = { url: string; token: string };
+export type SyncServer = { url: string };
 
 let syncServer: SyncServer | null = null;
 let syncServerLoaded = false;
@@ -97,7 +99,7 @@ async function loadSyncServer(): Promise<SyncServer | null> {
   if (!isTauri()) return null;
   if (syncServerLoaded) return syncServer;
   try {
-    syncServer = await invoke<SyncServer | null>("get_remote_config");
+    syncServer = await invoke<SyncServer | null>("get_sync_server");
   } catch {
     syncServer = null;
   }
@@ -116,31 +118,6 @@ export async function getSyncServer(): Promise<SyncServer | null> {
 // `await useLocalDb()` form they already use.
 async function useLocalDb(): Promise<boolean> {
   return isTauri();
-}
-
-// The Tauri HTTP plugin's fetch: same signature as the web fetch, but the
-// request is made from Rust, bypassing the webview CSP and server CORS. Used
-// only to talk to the sync server (never for local snippet ops).
-async function tauriHttpFetch(): Promise<typeof fetch> {
-  const mod = await import("@tauri-apps/plugin-http");
-  return mod.fetch as typeof fetch;
-}
-
-// Append the underlying network error to a friendly message, so failures like a
-// macOS Local Network denial or a TLS problem are diagnosable instead of opaque.
-// The HTTP plugin rejects with a plain string from Rust, not an Error, and that
-// string hides the root cause — so also run the step-by-step Rust diagnostic
-// (DNS → TCP → HTTP error chain) against the same URL.
-async function withNetworkCause(message: string, err: unknown, url: string): Promise<Error> {
-  const detail = err instanceof Error ? err.message : typeof err === "string" ? err : "";
-  let diagnosis = "";
-  try {
-    diagnosis = await invoke<string>("diagnose_connection", { url });
-  } catch {
-    // Diagnostic unavailable; the plugin's message is still shown.
-  }
-  const extra = [detail, diagnosis].filter(Boolean).join(" — ");
-  return new Error(extra ? `${message} (${extra})` : message);
 }
 
 // Same-origin fetch to the local Next.js API. Web runtime only — the desktop
@@ -173,25 +150,10 @@ async function throwIfNotOk(res: Response, fallback: string): Promise<void> {
 export async function saveSyncServer(url: string, token: string): Promise<void> {
   const normalized = url.trim().replace(/\/+$/, "");
   if (!normalized) throw new Error("Enter a server URL.");
-
-  let res: Response;
-  try {
-    const doFetch = await tauriHttpFetch();
-    res = await doFetch(`${normalized}/api/health`, {
-      headers: { Authorization: `Bearer ${token}` },
-    });
-  } catch (err) {
-    throw await withNetworkCause(
-      "Couldn't reach the server. Check the URL and that it's running.",
-      err,
-      `${normalized}/api/health`,
-    );
-  }
-  if (res.status === 401) throw new Error("Server rejected the token.");
-  if (!res.ok) throw new Error(`Server error (HTTP ${res.status}).`);
-
-  await invoke("set_remote_config", { url: normalized, token });
-  syncServer = { url: normalized, token };
+  // Rust checks /api/health with the token (diagnosing network failures) and
+  // only then stores it in the OS credential store.
+  await invoke("set_sync_server", { url: normalized, token });
+  syncServer = { url: normalized };
   syncServerLoaded = true;
 }
 
@@ -225,35 +187,9 @@ type ApplyResult = { applied: number; conflicts: number };
 // records with the most recent edit winning per snippet.
 export async function syncNow(): Promise<SyncResult> {
   if (!isTauri()) throw new Error("Sync is only available in the desktop app.");
-  const server = await loadSyncServer();
-  if (!server) throw new Error("No sync server configured.");
-
-  const local = await invoke<SyncRecord[]>("get_all_for_sync");
-
-  let res: Response;
-  try {
-    const doFetch = await tauriHttpFetch();
-    res = await doFetch(`${server.url}/api/sync`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${server.token}`,
-      },
-      body: JSON.stringify({ records: local }),
-    });
-  } catch (err) {
-    throw await withNetworkCause("Couldn't reach the sync server.", err, `${server.url}/api/sync`);
-  }
-  if (res.status === 401) throw new Error("Server rejected the token.");
-  if (!res.ok) throw new Error(`Sync failed (HTTP ${res.status}).`);
-
-  const body = (await res.json()) as { records: SyncRecord[] };
-  const { applied, conflicts } = await invoke<ApplyResult>(
-    "apply_sync_records",
-    { records: body.records }
-  );
-  const total = body.records.filter((r) => !r.deleted).length;
-  return { applied, conflicts, total };
+  // The whole round trip (push local records, receive the merged set, apply it)
+  // runs in Rust, which attaches the token from the OS credential store.
+  return invoke<SyncResult>("sync_now");
 }
 
 // API functions that work in browser, local desktop, and remote-server modes
@@ -501,15 +437,23 @@ export async function getInitStatus(): Promise<InitStatus> {
   return invoke<InitStatus>("get_init_status");
 }
 
-// Create a new database. Pass a path to place it somewhere specific, or omit
-// to use the default app-data location.
-export async function initializeNewDb(path?: string): Promise<string> {
-  return invoke<string>("initialize_new_db", { path: path ?? null });
+// Create a new database in the default app-data location.
+export async function initializeNewDb(): Promise<string> {
+  return invoke<string>("initialize_new_db");
 }
 
-// Adopt an existing snippets.db the user already has.
-export async function useExistingDb(path: string): Promise<string> {
-  return invoke<string>("use_existing_db", { path });
+// File-picking operations open the native dialog in Rust and use only the path
+// chosen there, so the webview never hands a filesystem path to the backend.
+// Each resolves to null when the user cancels.
+
+// Ask where to create a new database, then create and open it.
+export async function createDbWithDialog(): Promise<string | null> {
+  return invoke<string | null>("create_db_with_dialog");
+}
+
+// Pick an existing snippets.db and switch to it.
+export async function useExistingDbWithDialog(): Promise<string | null> {
+  return invoke<string | null>("use_existing_db_with_dialog");
 }
 
 export async function getDatabasePath(): Promise<string | null> {
@@ -517,9 +461,10 @@ export async function getDatabasePath(): Promise<string | null> {
   return invoke<string | null>("get_database_path");
 }
 
-// Write a copy of the current database to the given destination path.
-export async function backupDatabase(destination: string): Promise<string> {
-  return invoke<string>("backup_database", { destination });
+// Ask where to save a backup (pre-filled with `suggestedName`) and write a copy
+// of the current database there. Returns the saved path.
+export async function backupDatabaseWithDialog(suggestedName: string): Promise<string | null> {
+  return invoke<string | null>("backup_database_with_dialog", { suggestedName });
 }
 
 // The managed backups folder (created if missing) — where "Back up now" writes
@@ -534,10 +479,11 @@ export async function backupToFolder(keep?: number): Promise<string> {
   return invoke<string>("backup_to_folder", { keep: keep ?? null });
 }
 
-// Restore the whole database from a backup file, replacing the current library.
-// The file is validated as a SnipVault database in Rust before anything changes.
-export async function restoreFromBackup(path: string): Promise<void> {
-  await invoke("restore_from_backup", { path });
+// Pick a backup file, confirm in a native dialog, and restore the whole library
+// from it. Rust validates the file is a SnipVault database first. Resolves to
+// whether a restore happened (false if the user cancelled).
+export async function restoreFromBackupWithDialog(): Promise<boolean> {
+  return invoke<boolean>("restore_from_backup_with_dialog");
 }
 
 // Open the managed backups folder in the OS file manager.
