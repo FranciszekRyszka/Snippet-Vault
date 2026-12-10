@@ -39,9 +39,23 @@ ships.
 - **Desktop: the quick-capture window can only search, create and copy
   snippets.** App commands are now granted per window; previously every window
   could call every command.
+- **Next.js 16.4.2 → 16.4.6.** Fixes seven moderate advisories: cross-user
+  cache disclosure/poisoning with `use cache`, an SVG rejection bypass in image
+  optimization, HttpOnly cookie exposure on Edge routes, and cross-client
+  response injection in self-hosted deployments. Update the sync server image.
+- **Dev tooling:** vitest 4.1.12 and vite 8.4.2 (path traversal and code
+  injection in the vitest mocker, launch-editor command execution on Windows,
+  `server.fs` bypasses); postcss-selector-parser 6.1.6 (CPU exhaustion).
+- **Rust dependencies refreshed (`cargo update`).** Fixes RustSec advisories in
+  `serde_json` (stack overflow on untrusted input, RawValue validation),
+  `url` (stack overflow in `Url::origin()`), `cookie` (nonce reuse after fork)
+  and `quinn-udp` (receive-loop spin).
 
 ### Changed
 - Dependency updates: `@hookform/resolvers` 3 → 5, Rust `dirs` 5 → 6.
+- Tauri 2.11 → 2.13 with its plugins (dialog 2.9, http 2.10, opener 2.7,
+  process 2.4, updater 2.14, global-shortcut 2.4), updated together on the Rust
+  and JS sides so their versions stay matched.
 
 ## [4.1.0] — 2026-10-23
 

@@ -47,11 +47,11 @@
     "@radix-ui/react-toggle": "1.1.1",
     "@radix-ui/react-toggle-group": "1.1.1",
     "@radix-ui/react-tooltip": "1.1.6",
-    "@tauri-apps/plugin-dialog": "^2",
-    "@tauri-apps/plugin-http": "^2",
-    "@tauri-apps/plugin-opener": "^2.5.4",
-    "@tauri-apps/plugin-process": "^2.3.1",
-    "@tauri-apps/plugin-updater": "^2.10.1",
+    "@tauri-apps/plugin-dialog": "^2.9.0",
+    "@tauri-apps/plugin-http": "^2.10.0",
+    "@tauri-apps/plugin-opener": "^2.7.3",
+    "@tauri-apps/plugin-process": "^2.4.0",
+    "@tauri-apps/plugin-updater": "^2.14.1",
     "@uiw/codemirror-extensions-langs": "^4.25.11",
     "@uiw/react-codemirror": "^4.25.11",
     "better-sqlite3": "^12.10.0",
@@ -63,7 +63,7 @@
     "highlight.js": "^11.11.1",
     "input-otp": "1.4.1",
     "lucide-react": "^0.544.0",
-    "next": "16.4.2",
+    "next": "16.4.6",
     "next-themes": "^0.4.6",
     "react": "^19",
     "react-day-picker": "8.10.1",
@@ -78,8 +78,8 @@
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.1.13",
-    "@tauri-apps/api": "^2",
-    "@tauri-apps/cli": "^2",
+    "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/cli": "^2.13.0",
     "@types/better-sqlite3": "^7.6.13",
     "@types/node": "^22",
     "@types/react": "^19",
@@ -88,6 +88,6 @@
     "tailwindcss": "^3.4.17",
     "tailwindcss-animate": "^1.0.7",
     "typescript": "5.7.3",
-    "vitest": "^4.1.10"
+    "vitest": "^4.1.12"
   }
 }
