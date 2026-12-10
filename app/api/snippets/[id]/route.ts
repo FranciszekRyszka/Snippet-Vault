@@ -1,9 +1,9 @@
 import { dbForRequest, rowToSnippet, captureRevisionIfChanged } from "@/lib/db";
 import { NextResponse } from "next/server";
 import { LANGUAGES } from "@/lib/languages";
-import { parseId, sanitizeTags, sanitizeModel, sanitizeKind, sanitizeColor, sanitizeCollection, sanitizeIcon } from "@/lib/api-utils";
+import { parseId, sanitizeTags, sanitizeModel, sanitizeKind, sanitizeColor, sanitizeCollection, sanitizeIcon, readJsonBody, snippetFieldsError, MAX_SNIPPET_BODY_BYTES } from "@/lib/api-utils";
 
-const validLanguages = LANGUAGES.map((l) => l.value);
+const validLanguages = new Set<string>(LANGUAGES.map((l) => l.value));
 
 export async function PUT(
   request: Request,
@@ -16,28 +16,21 @@ export async function PUT(
   }
   const db = dbForRequest(request);
   try {
-    const body = await request.json();
-    const { title, description, code, language, tags, model, kind, color, template, collection, icon } = body;
-
-    if (!title || !code || !language) {
-      return NextResponse.json(
-        { error: "Title, code, and language are required" },
-        { status: 400 }
-      );
+    const parsed = await readJsonBody(request, MAX_SNIPPET_BODY_BYTES);
+    if (!parsed.ok) {
+      return NextResponse.json({ error: parsed.error }, { status: parsed.status });
     }
+    const body = (parsed.body ?? {}) as Record<string, unknown>;
+    const fields = body as {
+      title: string; description?: string; code: string; language: string;
+      tags?: unknown; model?: unknown; kind?: unknown; color?: unknown;
+      template?: unknown; collection?: unknown; icon?: unknown;
+    };
+    const { title, description, code, language, tags, model, kind, color, template, collection, icon } = fields;
 
-    if (title.length > 255) {
-      return NextResponse.json(
-        { error: "Title must be 255 characters or fewer" },
-        { status: 400 }
-      );
-    }
-
-    if (!validLanguages.includes(language)) {
-      return NextResponse.json(
-        { error: "Invalid language" },
-        { status: 400 }
-      );
+    const invalid = snippetFieldsError({ title, code, language, description }, validLanguages);
+    if (invalid) {
+      return NextResponse.json({ error: invalid }, { status: 400 });
     }
 
     const sanitizedTags = sanitizeTags(tags);
@@ -120,8 +113,11 @@ export async function PATCH(
   }
   const db = dbForRequest(request);
   try {
-    const body = await request.json();
-    const { favorite } = body;
+    const parsed = await readJsonBody(request, 64 * 1024);
+    if (!parsed.ok) {
+      return NextResponse.json({ error: parsed.error }, { status: parsed.status });
+    }
+    const { favorite } = (parsed.body ?? {}) as { favorite?: unknown };
 
     if (typeof favorite !== "boolean") {
       return NextResponse.json(

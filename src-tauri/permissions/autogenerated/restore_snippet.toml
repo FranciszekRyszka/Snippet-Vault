@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-restore-snippet"
+description = "Enables the restore_snippet command without any pre-configured scope."
+commands.allow = ["restore_snippet"]
+
+[[permission]]
+identifier = "deny-restore-snippet"
+description = "Denies the restore_snippet command without any pre-configured scope."
+commands.deny = ["restore_snippet"]

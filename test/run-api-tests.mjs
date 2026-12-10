@@ -84,10 +84,12 @@ const server = spawn(
       NODE_ENV: "production",
       SNIPVAULT_TOKEN: TOKEN,
       SNIPVAULT_DB_PATH: DB_PATH,
-      // A low failure ceiling so the rate-limit test trips quickly. The test
-      // uses a dedicated x-forwarded-for bucket, so it can't throttle the rest
-      // of the suite (which sends no forwarded-for → the "global" bucket).
+      // A low failure ceiling so the rate-limit test trips quickly. The tests
+      // run as if behind a trusted reverse proxy, so each rate-limit test uses
+      // its own x-forwarded-for bucket and can't throttle the others (and the
+      // suite's valid strong token is never throttled anyway).
       SNIPVAULT_RATELIMIT_MAX: "5",
+      SNIPVAULT_TRUST_PROXY: "1",
       PORT,
     },
   }

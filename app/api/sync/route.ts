@@ -9,16 +9,20 @@ import {
   sanitizeIcon,
   sanitizeDevice,
   validTimestampOr,
+  readJsonBody,
+  clampFutureTimestamp,
+  formatDbTimestamp,
+  MAX_BODY_BYTES,
+  MAX_CODE_LEN,
+  MAX_DESC_LEN,
+  MAX_TITLE_LEN,
+  MAX_UUID_LEN,
+  MAX_LANGUAGE_LEN,
 } from "@/lib/api-utils";
 
-// Resource ceilings for a sync push. App Router route handlers don't inherit the
-// old Pages-API body-size limit, so without these a single request could buffer
-// an unbounded body into memory and bloat the SQLite file. The limits are far
-// above any realistic library so honest clients never hit them.
-const MAX_BODY_BYTES = 25 * 1024 * 1024; // 25 MB whole-request cap
-const MAX_RECORDS = 100_000; // per-request record count
-const MAX_CODE_LEN = 500_000; // per-snippet code/body length
-const MAX_DESC_LEN = 100_000; // per-snippet description length
+// Per-request record count for a sync push (the byte/field ceilings are shared
+// with the other write paths in lib/api-utils.ts).
+const MAX_RECORDS = 100_000;
 
 // One record as it travels over the wire between a client and the sync server.
 // It's the full snippet shape keyed by `uuid` (the stable cross-machine
@@ -110,9 +114,9 @@ function normalizeIncoming(raw: unknown): {
   const uuid = typeof r.uuid === "string" ? r.uuid.trim() : "";
   const title = typeof r.title === "string" ? r.title : "";
   const code = typeof r.code === "string" ? r.code : "";
-  if (!uuid || !title || !code) return null;
+  if (!uuid || uuid.length > MAX_UUID_LEN || !title || !code) return null;
 
-  const now = new Date().toISOString().slice(0, 19).replace("T", " ");
+  const now = formatDbTimestamp(Date.now());
   const copyCountRaw = r.copy_count;
   const copyCount =
     typeof copyCountRaw === "number" && Number.isFinite(copyCountRaw)
@@ -121,13 +125,16 @@ function normalizeIncoming(raw: unknown): {
 
   return {
     uuid,
-    title: title.slice(0, 255),
+    title: title.slice(0, MAX_TITLE_LEN),
     description:
       typeof r.description === "string"
         ? r.description.slice(0, MAX_DESC_LEN)
         : "",
     code: code.slice(0, MAX_CODE_LEN),
-    language: typeof r.language === "string" ? r.language : "text",
+    language:
+      typeof r.language === "string" && r.language
+        ? r.language.slice(0, MAX_LANGUAGE_LEN)
+        : "text",
     tagsJson: JSON.stringify(sanitizeTags(r.tags)),
     favorite: r.favorite === true ? 1 : 0,
     model: sanitizeModel(r.model),
@@ -139,8 +146,10 @@ function normalizeIncoming(raw: unknown): {
     icon: sanitizeIcon(r.icon),
     copyCount,
     lastUsedAt: validTimestampOr(r.last_used_at, null),
-    createdAt: validTimestampOr(r.created_at, now) ?? now,
-    updatedAt: validTimestampOr(r.updated_at, now) ?? now,
+    // Clamp far-future stamps so one bad or hostile client can't pin a record
+    // above every later edit under newest-wins.
+    createdAt: clampFutureTimestamp(validTimestampOr(r.created_at, now) ?? now),
+    updatedAt: clampFutureTimestamp(validTimestampOr(r.updated_at, now) ?? now),
     deleted: r.deleted === true ? 1 : 0,
   };
 }
@@ -154,20 +163,12 @@ function normalizeIncoming(raw: unknown): {
 export async function POST(request: Request) {
   const db = dbForRequest(request);
   try {
-    // Reject oversized pushes before buffering/parsing. Trust the declared
-    // Content-Length for a fast early-out, then re-check the actual bytes (a
-    // client can lie about or omit the header) before touching JSON.parse.
-    const declared = Number(request.headers.get("content-length"));
-    if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) {
-      return NextResponse.json({ error: "Payload too large" }, { status: 413 });
+    // Reject oversized pushes before parsing (declared length, then real bytes).
+    const parsed = await readJsonBody(request, MAX_BODY_BYTES);
+    if (!parsed.ok) {
+      return NextResponse.json({ error: parsed.error }, { status: parsed.status });
     }
-
-    const raw = await request.text();
-    if (Buffer.byteLength(raw, "utf8") > MAX_BODY_BYTES) {
-      return NextResponse.json({ error: "Payload too large" }, { status: 413 });
-    }
-
-    const body = JSON.parse(raw);
+    const body = parsed.body as { records?: unknown } | null;
     const incoming: unknown[] = Array.isArray(body?.records) ? body.records : [];
     if (incoming.length > MAX_RECORDS) {
       return NextResponse.json(

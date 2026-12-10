@@ -2,6 +2,89 @@
 // write path (create, update, restore) enforces the same rules and matches the
 // desktop backend (src-tauri/src/validation.rs).
 
+// Resource ceilings shared by every write path. App Router route handlers have
+// no built-in body-size limit, so each route reads its body through
+// readJsonBody. The limits sit far above any realistic prompt or library.
+export const MAX_BODY_BYTES = 25 * 1024 * 1024; // whole-request cap (sync push)
+export const MAX_SNIPPET_BODY_BYTES = 2 * 1024 * 1024; // single-snippet writes
+export const MAX_TITLE_LEN = 255;
+export const MAX_CODE_LEN = 500_000;
+export const MAX_DESC_LEN = 100_000;
+export const MAX_UUID_LEN = 128;
+export const MAX_LANGUAGE_LEN = 64;
+
+// How far into the future a client-supplied timestamp may sit (clock skew
+// between devices). Anything later is clamped to "now", so a bogus far-future
+// `updated_at` can't pin a record forever under newest-wins sync.
+export const MAX_CLOCK_SKEW_MS = 24 * 60 * 60 * 1000;
+
+export type JsonBodyResult =
+  | { ok: true; body: unknown }
+  | { ok: false; status: 400 | 413; error: string };
+
+// Read and parse a JSON request body with a size cap. Checks the declared
+// Content-Length first (fast early-out), then the actual bytes, since a client
+// can lie about or omit the header.
+export async function readJsonBody(
+  request: Request,
+  maxBytes: number
+): Promise<JsonBodyResult> {
+  const declared = Number(request.headers.get("content-length"));
+  if (Number.isFinite(declared) && declared > maxBytes) {
+    return { ok: false, status: 413, error: "Payload too large" };
+  }
+  const raw = await request.text();
+  if (Buffer.byteLength(raw, "utf8") > maxBytes) {
+    return { ok: false, status: 413, error: "Payload too large" };
+  }
+  try {
+    return { ok: true, body: JSON.parse(raw) };
+  } catch {
+    return { ok: false, status: 400, error: "Invalid JSON body" };
+  }
+}
+
+// Validate the core fields of a snippet write (create/update/restore). Returns
+// an error message, or null when the fields are usable as-is.
+export function snippetFieldsError(
+  fields: { title: unknown; code: unknown; language: unknown; description: unknown },
+  validLanguages: ReadonlySet<string>
+): string | null {
+  const { title, code, language, description } = fields;
+  if (typeof title !== "string" || !title || typeof code !== "string" || !code || !language) {
+    return "Title, code, and language are required";
+  }
+  if (title.length > MAX_TITLE_LEN) {
+    return `Title must be ${MAX_TITLE_LEN} characters or fewer`;
+  }
+  if (code.length > MAX_CODE_LEN) {
+    return `Content must be ${MAX_CODE_LEN} characters or fewer`;
+  }
+  if (description !== undefined && description !== null && typeof description !== "string") {
+    return "Description must be a string";
+  }
+  if (typeof description === "string" && description.length > MAX_DESC_LEN) {
+    return `Description must be ${MAX_DESC_LEN} characters or fewer`;
+  }
+  if (typeof language !== "string" || !validLanguages.has(language)) {
+    return "Invalid language";
+  }
+  return null;
+}
+
+// "YYYY-MM-DD HH:MM:SS" (UTC) for a millisecond timestamp — the stored format.
+export function formatDbTimestamp(ms: number): string {
+  return new Date(ms).toISOString().slice(0, 19).replace("T", " ");
+}
+
+// Clamp a stored-format timestamp that lies more than MAX_CLOCK_SKEW_MS in the
+// future to `now`. Past and near-future values pass through unchanged.
+export function clampFutureTimestamp(value: string, nowMs: number = Date.now()): string {
+  const parsed = Date.parse(value.replace(" ", "T") + "Z");
+  if (Number.isNaN(parsed) || parsed <= nowMs + MAX_CLOCK_SKEW_MS) return value;
+  return formatDbTimestamp(nowMs);
+}
+
 // Escape LIKE metacharacters so user input matches literally. Pair with an
 // `ESCAPE '\'` clause. Without this, a value containing `%` or `_` acts as a
 // wildcard (e.g. searching "100%" or a tag of "%" would match everything).

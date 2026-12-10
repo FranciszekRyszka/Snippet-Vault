@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-record-copy"
+description = "Enables the record_copy command without any pre-configured scope."
+commands.allow = ["record_copy"]
+
+[[permission]]
+identifier = "deny-record-copy"
+description = "Denies the record_copy command without any pre-configured scope."
+commands.deny = ["record_copy"]

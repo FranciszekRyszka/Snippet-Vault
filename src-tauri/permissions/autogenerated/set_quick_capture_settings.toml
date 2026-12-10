@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-set-quick-capture-settings"
+description = "Enables the set_quick_capture_settings command without any pre-configured scope."
+commands.allow = ["set_quick_capture_settings"]
+
+[[permission]]
+identifier = "deny-set-quick-capture-settings"
+description = "Denies the set_quick_capture_settings command without any pre-configured scope."
+commands.deny = ["set_quick_capture_settings"]

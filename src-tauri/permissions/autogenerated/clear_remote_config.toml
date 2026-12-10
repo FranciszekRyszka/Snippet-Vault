@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-clear-remote-config"
+description = "Enables the clear_remote_config command without any pre-configured scope."
+commands.allow = ["clear_remote_config"]
+
+[[permission]]
+identifier = "deny-clear-remote-config"
+description = "Denies the clear_remote_config command without any pre-configured scope."
+commands.deny = ["clear_remote_config"]

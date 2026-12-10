@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-use-existing-db"
+description = "Enables the use_existing_db command without any pre-configured scope."
+commands.allow = ["use_existing_db"]
+
+[[permission]]
+identifier = "deny-use-existing-db"
+description = "Denies the use_existing_db command without any pre-configured scope."
+commands.deny = ["use_existing_db"]

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-open-backups-dir"
+description = "Enables the open_backups_dir command without any pre-configured scope."
+commands.allow = ["open_backups_dir"]
+
+[[permission]]
+identifier = "deny-open-backups-dir"
+description = "Denies the open_backups_dir command without any pre-configured scope."
+commands.deny = ["open_backups_dir"]
