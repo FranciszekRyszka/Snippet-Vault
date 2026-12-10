@@ -495,10 +495,10 @@
           "markdownDescription": "Enables the apply_sync_records command without any pre-configured scope."
         },
         {
-          "description": "Enables the backup_database command without any pre-configured scope.",
+          "description": "Enables the backup_database_with_dialog command without any pre-configured scope.",
           "type": "string",
-          "const": "allow-backup-database",
-          "markdownDescription": "Enables the backup_database command without any pre-configured scope."
+          "const": "allow-backup-database-with-dialog",
+          "markdownDescription": "Enables the backup_database_with_dialog command without any pre-configured scope."
         },
         {
           "description": "Enables the backup_to_folder command without any pre-configured scope.",
@@ -513,6 +513,12 @@
           "markdownDescription": "Enables the clear_remote_config command without any pre-configured scope."
         },
         {
+          "description": "Enables the create_db_with_dialog command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-create-db-with-dialog",
+          "markdownDescription": "Enables the create_db_with_dialog command without any pre-configured scope."
+        },
+        {
           "description": "Enables the create_snippet command without any pre-configured scope.",
           "type": "string",
           "const": "allow-create-snippet",
@@ -523,12 +529,6 @@
           "type": "string",
           "const": "allow-delete-snippet",
           "markdownDescription": "Enables the delete_snippet command without any pre-configured scope."
-        },
-        {
-          "description": "Enables the diagnose_connection command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-diagnose-connection",
-          "markdownDescription": "Enables the diagnose_connection command without any pre-configured scope."
         },
         {
           "description": "Enables the get_ai_settings command without any pre-configured scope.",
@@ -585,12 +585,6 @@
           "markdownDescription": "Enables the get_quick_capture_settings command without any pre-configured scope."
         },
         {
-          "description": "Enables the get_remote_config command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-get-remote-config",
-          "markdownDescription": "Enables the get_remote_config command without any pre-configured scope."
-        },
-        {
           "description": "Enables the get_revisions command without any pre-configured scope.",
           "type": "string",
           "const": "allow-get-revisions",
@@ -601,6 +595,12 @@
           "type": "string",
           "const": "allow-get-snippets",
           "markdownDescription": "Enables the get_snippets command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the get_sync_server command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-get-sync-server",
+          "markdownDescription": "Enables the get_sync_server command without any pre-configured scope."
         },
         {
           "description": "Enables the get_trash_retention_days command without any pre-configured scope.",
@@ -633,10 +633,10 @@
           "markdownDescription": "Enables the record_copy command without any pre-configured scope."
         },
         {
-          "description": "Enables the restore_from_backup command without any pre-configured scope.",
+          "description": "Enables the restore_from_backup_with_dialog command without any pre-configured scope.",
           "type": "string",
-          "const": "allow-restore-from-backup",
-          "markdownDescription": "Enables the restore_from_backup command without any pre-configured scope."
+          "const": "allow-restore-from-backup-with-dialog",
+          "markdownDescription": "Enables the restore_from_backup_with_dialog command without any pre-configured scope."
         },
         {
           "description": "Enables the restore_snippet command without any pre-configured scope.",
@@ -681,10 +681,10 @@
           "markdownDescription": "Enables the set_quick_capture_settings command without any pre-configured scope."
         },
         {
-          "description": "Enables the set_remote_config command without any pre-configured scope.",
+          "description": "Enables the set_sync_server command without any pre-configured scope.",
           "type": "string",
-          "const": "allow-set-remote-config",
-          "markdownDescription": "Enables the set_remote_config command without any pre-configured scope."
+          "const": "allow-set-sync-server",
+          "markdownDescription": "Enables the set_sync_server command without any pre-configured scope."
         },
         {
           "description": "Enables the set_trash_retention_days command without any pre-configured scope.",
@@ -693,16 +693,22 @@
           "markdownDescription": "Enables the set_trash_retention_days command without any pre-configured scope."
         },
         {
+          "description": "Enables the sync_now command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-sync-now",
+          "markdownDescription": "Enables the sync_now command without any pre-configured scope."
+        },
+        {
           "description": "Enables the update_snippet command without any pre-configured scope.",
           "type": "string",
           "const": "allow-update-snippet",
           "markdownDescription": "Enables the update_snippet command without any pre-configured scope."
         },
         {
-          "description": "Enables the use_existing_db command without any pre-configured scope.",
+          "description": "Enables the use_existing_db_with_dialog command without any pre-configured scope.",
           "type": "string",
-          "const": "allow-use-existing-db",
-          "markdownDescription": "Enables the use_existing_db command without any pre-configured scope."
+          "const": "allow-use-existing-db-with-dialog",
+          "markdownDescription": "Enables the use_existing_db_with_dialog command without any pre-configured scope."
         },
         {
           "description": "Denies the ai_request command without any pre-configured scope.",
@@ -717,10 +723,10 @@
           "markdownDescription": "Denies the apply_sync_records command without any pre-configured scope."
         },
         {
-          "description": "Denies the backup_database command without any pre-configured scope.",
+          "description": "Denies the backup_database_with_dialog command without any pre-configured scope.",
           "type": "string",
-          "const": "deny-backup-database",
-          "markdownDescription": "Denies the backup_database command without any pre-configured scope."
+          "const": "deny-backup-database-with-dialog",
+          "markdownDescription": "Denies the backup_database_with_dialog command without any pre-configured scope."
         },
         {
           "description": "Denies the backup_to_folder command without any pre-configured scope.",
@@ -735,6 +741,12 @@
           "markdownDescription": "Denies the clear_remote_config command without any pre-configured scope."
         },
         {
+          "description": "Denies the create_db_with_dialog command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-create-db-with-dialog",
+          "markdownDescription": "Denies the create_db_with_dialog command without any pre-configured scope."
+        },
+        {
           "description": "Denies the create_snippet command without any pre-configured scope.",
           "type": "string",
           "const": "deny-create-snippet",
@@ -745,12 +757,6 @@
           "type": "string",
           "const": "deny-delete-snippet",
           "markdownDescription": "Denies the delete_snippet command without any pre-configured scope."
-        },
-        {
-          "description": "Denies the diagnose_connection command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-diagnose-connection",
-          "markdownDescription": "Denies the diagnose_connection command without any pre-configured scope."
         },
         {
           "description": "Denies the get_ai_settings command without any pre-configured scope.",
@@ -807,12 +813,6 @@
           "markdownDescription": "Denies the get_quick_capture_settings command without any pre-configured scope."
         },
         {
-          "description": "Denies the get_remote_config command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-get-remote-config",
-          "markdownDescription": "Denies the get_remote_config command without any pre-configured scope."
-        },
-        {
           "description": "Denies the get_revisions command without any pre-configured scope.",
           "type": "string",
           "const": "deny-get-revisions",
@@ -823,6 +823,12 @@
           "type": "string",
           "const": "deny-get-snippets",
           "markdownDescription": "Denies the get_snippets command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the get_sync_server command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-get-sync-server",
+          "markdownDescription": "Denies the get_sync_server command without any pre-configured scope."
         },
         {
           "description": "Denies the get_trash_retention_days command without any pre-configured scope.",
@@ -855,10 +861,10 @@
           "markdownDescription": "Denies the record_copy command without any pre-configured scope."
         },
         {
-          "description": "Denies the restore_from_backup command without any pre-configured scope.",
+          "description": "Denies the restore_from_backup_with_dialog command without any pre-configured scope.",
           "type": "string",
-          "const": "deny-restore-from-backup",
-          "markdownDescription": "Denies the restore_from_backup command without any pre-configured scope."
+          "const": "deny-restore-from-backup-with-dialog",
+          "markdownDescription": "Denies the restore_from_backup_with_dialog command without any pre-configured scope."
         },
         {
           "description": "Denies the restore_snippet command without any pre-configured scope.",
@@ -903,10 +909,10 @@
           "markdownDescription": "Denies the set_quick_capture_settings command without any pre-configured scope."
         },
         {
-          "description": "Denies the set_remote_config command without any pre-configured scope.",
+          "description": "Denies the set_sync_server command without any pre-configured scope.",
           "type": "string",
-          "const": "deny-set-remote-config",
-          "markdownDescription": "Denies the set_remote_config command without any pre-configured scope."
+          "const": "deny-set-sync-server",
+          "markdownDescription": "Denies the set_sync_server command without any pre-configured scope."
         },
         {
           "description": "Denies the set_trash_retention_days command without any pre-configured scope.",
@@ -915,16 +921,22 @@
           "markdownDescription": "Denies the set_trash_retention_days command without any pre-configured scope."
         },
         {
+          "description": "Denies the sync_now command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-sync-now",
+          "markdownDescription": "Denies the sync_now command without any pre-configured scope."
+        },
+        {
           "description": "Denies the update_snippet command without any pre-configured scope.",
           "type": "string",
           "const": "deny-update-snippet",
           "markdownDescription": "Denies the update_snippet command without any pre-configured scope."
         },
         {
-          "description": "Denies the use_existing_db command without any pre-configured scope.",
+          "description": "Denies the use_existing_db_with_dialog command without any pre-configured scope.",
           "type": "string",
-          "const": "deny-use-existing-db",
-          "markdownDescription": "Denies the use_existing_db command without any pre-configured scope."
+          "const": "deny-use-existing-db-with-dialog",
+          "markdownDescription": "Denies the use_existing_db_with_dialog command without any pre-configured scope."
         },
         {
           "description": "Default core plugins set.\n#### This default permission set includes:\n\n- `core:path:default`\n- `core:event:default`\n- `core:window:default`\n- `core:webview:default`\n- `core:app:default`\n- `core:image:default`\n- `core:resources:default`\n- `core:menu:default`\n- `core:tray:default`",

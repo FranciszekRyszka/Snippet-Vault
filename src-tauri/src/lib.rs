@@ -193,25 +193,80 @@ fn get_init_status(state: State<Mutex<AppState>>) -> Result<InitStatus, String> 
     })
 }
 
-/// Create a brand-new database. `path` is optional; when omitted the default
-/// location (`<app data>/snipvault/snippets.db`) is used.
+/// Create a brand-new database in the default location
+/// (`<app data>/snipvault/snippets.db`).
 #[tauri::command]
-fn initialize_new_db(state: State<Mutex<AppState>>, path: Option<String>) -> Result<String, String> {
-    let target = match path {
-        Some(p) if !p.trim().is_empty() => PathBuf::from(p),
-        _ => default_db_path(),
-    };
-    set_active_db(&state, &target)
+fn initialize_new_db(state: State<Mutex<AppState>>) -> Result<String, String> {
+    set_active_db(&state, &default_db_path())
 }
 
-/// Adopt an existing database file the user already has.
-#[tauri::command]
-fn use_existing_db(state: State<Mutex<AppState>>, path: String) -> Result<String, String> {
-    let target = PathBuf::from(&path);
-    if !target.exists() {
-        return Err(format!("File does not exist: {path}"));
+// ---- Native file dialogs ----------------------------------------------------
+//
+// Every command that reads or writes a user-chosen file opens the native dialog
+// itself and uses only the path the user picked there. The webview never passes
+// a filesystem path in, so script running in it (e.g. via an injected prompt)
+// can't point backup/restore/open at an arbitrary file.
+
+const DB_FILE_EXTENSIONS: &[&str] = &["db", "sqlite", "sqlite3"];
+
+/// Run a blocking file dialog off the async runtime's worker (the blocking
+/// dialog APIs must not run on the main thread) and return the chosen local
+/// path, or `None` when the user cancelled.
+async fn run_file_dialog<F>(show: F) -> Result<Option<PathBuf>, String>
+where
+    F: FnOnce() -> Option<tauri_plugin_dialog::FilePath> + Send + 'static,
+{
+    let picked = tauri::async_runtime::spawn_blocking(show)
+        .await
+        .map_err(|e| e.to_string())?;
+    match picked {
+        None => Ok(None),
+        Some(fp) => fp.into_path().map(Some).map_err(|e| e.to_string()),
     }
-    set_active_db(&state, &target)
+}
+
+/// Ask the user where to create a new database, then create and open it.
+/// Returns the new path, or `None` if the user cancelled.
+#[tauri::command]
+async fn create_db_with_dialog(
+    window: tauri::WebviewWindow,
+    state: State<'_, Mutex<AppState>>,
+) -> Result<Option<String>, String> {
+    use tauri_plugin_dialog::DialogExt;
+    let dialog = window
+        .dialog()
+        .file()
+        .set_parent(&window)
+        .set_title("Choose where to save your new database")
+        .set_file_name("snippets.db")
+        .add_filter("SQLite database", DB_FILE_EXTENSIONS);
+    let Some(path) = run_file_dialog(move || dialog.blocking_save_file()).await? else {
+        return Ok(None);
+    };
+    set_active_db(&state, &path).map(Some)
+}
+
+/// Let the user pick an existing database file, then switch to it. Returns the
+/// path now in use, or `None` if the user cancelled.
+#[tauri::command]
+async fn use_existing_db_with_dialog(
+    window: tauri::WebviewWindow,
+    state: State<'_, Mutex<AppState>>,
+) -> Result<Option<String>, String> {
+    use tauri_plugin_dialog::DialogExt;
+    let dialog = window
+        .dialog()
+        .file()
+        .set_parent(&window)
+        .set_title("Select a SnipVault database")
+        .add_filter("SQLite database", DB_FILE_EXTENSIONS);
+    let Some(path) = run_file_dialog(move || dialog.blocking_pick_file()).await? else {
+        return Ok(None);
+    };
+    if !path.exists() {
+        return Err(format!("File does not exist: {}", path.display()));
+    }
+    set_active_db(&state, &path).map(Some)
 }
 
 #[tauri::command]
@@ -220,12 +275,10 @@ fn get_database_path(state: State<Mutex<AppState>>) -> Result<Option<String>, St
     Ok(s.db.as_ref().map(|d| d.path().to_string_lossy().into_owned()))
 }
 
-/// Write a consistent copy of the current database to `destination`.
-#[tauri::command]
-fn backup_database(state: State<Mutex<AppState>>, destination: String) -> Result<String, String> {
+/// Write a consistent copy of the current database to `dest`.
+fn backup_database_to(state: &State<Mutex<AppState>>, dest: &Path) -> Result<(), String> {
     let s = state.lock().map_err(|e| e.to_string())?;
     let db = s.db.as_ref().ok_or("Database not initialized")?;
-    let dest = PathBuf::from(&destination);
     if let Some(parent) = dest.parent() {
         std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     }
@@ -240,8 +293,36 @@ fn backup_database(state: State<Mutex<AppState>>, destination: String) -> Result
     if same_file {
         return Err("Choose a different file — you can't back up onto the live database.".to_string());
     }
-    db.backup_to(&dest).map_err(|e| e.to_string())?;
-    Ok(destination)
+    db.backup_to(dest).map_err(|e| e.to_string())
+}
+
+/// Ask the user where to save a backup, then write it there. `suggested_name`
+/// only pre-fills the file name (any directory part is dropped). Returns the
+/// saved path, or `None` if the user cancelled.
+#[tauri::command]
+async fn backup_database_with_dialog(
+    window: tauri::WebviewWindow,
+    state: State<'_, Mutex<AppState>>,
+    suggested_name: String,
+) -> Result<Option<String>, String> {
+    use tauri_plugin_dialog::DialogExt;
+    let file_name = Path::new(&suggested_name)
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .filter(|n| !n.is_empty())
+        .unwrap_or_else(|| "snipvault-backup.db".to_string());
+    let dialog = window
+        .dialog()
+        .file()
+        .set_parent(&window)
+        .set_title("Back up database")
+        .set_file_name(file_name)
+        .add_filter("SQLite database", &["db"]);
+    let Some(dest) = run_file_dialog(move || dialog.blocking_save_file()).await? else {
+        return Ok(None);
+    };
+    backup_database_to(&state, &dest)?;
+    Ok(Some(dest.to_string_lossy().into_owned()))
 }
 
 // ---- Whole-database backup to a managed folder ----------------------------
@@ -438,21 +519,11 @@ fn set_device_name(state: State<Mutex<AppState>>, name: String) -> Result<(), St
     Ok(())
 }
 
-/// Restore the whole database from a backup file, replacing the current
-/// library. The file is validated as a SnipVault database first, so an
-/// unrelated or corrupt file can't clobber the live data. Uses SQLite's online
-/// restore API, so open connections keep working.
-#[tauri::command]
-fn restore_from_backup(state: State<Mutex<AppState>>, path: String) -> Result<(), String> {
-    let src = PathBuf::from(&path);
-    if !src.exists() {
-        return Err(format!("File does not exist: {path}"));
-    }
-    if !db::looks_like_snipvault_db(&src) {
-        return Err(
-            "That file doesn't look like a SnipVault database — restore cancelled.".to_string(),
-        );
-    }
+/// Replace the current library with the backup file at `src`. The file is
+/// validated as a SnipVault database first, so an unrelated or corrupt file
+/// can't clobber the live data. Uses SQLite's online restore API, so open
+/// connections keep working.
+fn restore_database_from(state: &State<Mutex<AppState>>, src: &Path) -> Result<(), String> {
     let s = state.lock().map_err(|e| e.to_string())?;
     let db = s.db.as_ref().ok_or("Database not initialized")?;
     // Don't restore the live file onto itself.
@@ -463,7 +534,58 @@ fn restore_from_backup(state: State<Mutex<AppState>>, path: String) -> Result<()
     if same_file {
         return Err("That's the current database, not a backup.".to_string());
     }
-    db.restore_from(&src).map_err(|e| e.to_string())
+    db.restore_from(src).map_err(|e| e.to_string())
+}
+
+/// Let the user pick a backup file, confirm the replacement in a native dialog,
+/// then restore from it. Returns whether a restore happened (`false` when the
+/// user cancelled either dialog).
+#[tauri::command]
+async fn restore_from_backup_with_dialog(
+    window: tauri::WebviewWindow,
+    state: State<'_, Mutex<AppState>>,
+) -> Result<bool, String> {
+    use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
+    let picker = window
+        .dialog()
+        .file()
+        .set_parent(&window)
+        .set_title("Restore from a backup")
+        .set_directory(backups_dir())
+        .add_filter("SQLite database", DB_FILE_EXTENSIONS);
+    let Some(src) = run_file_dialog(move || picker.blocking_pick_file()).await? else {
+        return Ok(false);
+    };
+    if !src.exists() {
+        return Err(format!("File does not exist: {}", src.display()));
+    }
+    if !db::looks_like_snipvault_db(&src) {
+        return Err(
+            "That file doesn't look like a SnipVault database — restore cancelled.".to_string(),
+        );
+    }
+
+    let confirm = window
+        .dialog()
+        .message(
+            "Restore from this backup? It will replace your current library with the \
+             contents of the backup. This can't be undone.",
+        )
+        .title("Restore from backup")
+        .kind(MessageDialogKind::Warning)
+        .buttons(MessageDialogButtons::OkCancelCustom(
+            "Restore".to_string(),
+            "Cancel".to_string(),
+        ))
+        .parent(&window);
+    let confirmed = tauri::async_runtime::spawn_blocking(move || confirm.blocking_show())
+        .await
+        .map_err(|e| e.to_string())?;
+    if !confirmed {
+        return Ok(false);
+    }
+    restore_database_from(&state, &src)?;
+    Ok(true)
 }
 
 /// Open the managed backups folder in the OS file manager, so the user can grab
@@ -656,38 +778,39 @@ async fn ai_request(body: serde_json::Value) -> Result<AiResponse, String> {
     })
 }
 
-/// Return the saved sync server, if the app is configured to use one. The
-/// frontend uses this to decide between remote and local mode at startup, and it
-/// still receives the token inline (`RemoteConfig`) — the on-disk location is an
-/// implementation detail. A legacy plaintext token found in config.json is
+/// The saved sync server (URL and token), if any. Internal: the token never
+/// leaves the Rust side. A legacy plaintext token found in config.json is
 /// migrated into the OS store on read and blanked in the file.
-#[tauri::command]
-fn get_remote_config() -> Result<Option<RemoteConfig>, String> {
-    let cfg = load_config();
-    let Some(mut remote) = cfg.remote else {
-        return Ok(None);
-    };
+fn load_remote_config() -> Option<RemoteConfig> {
+    let mut remote = load_config().remote?;
 
     if let Some(token) = read_token_from_keyring() {
         // Normal path: the secret lives in the OS store.
         remote.token = token;
-    } else if !remote.token.is_empty() {
+    } else if !remote.token.is_empty() && store_token_in_keyring(&remote.token) {
         // Legacy config with a plaintext token: migrate it into the OS store and
         // blank the file copy. If the store is unavailable, leave it in the file
-        // so sync keeps working. Either way return it so this session works.
-        if store_token_in_keyring(&remote.token) {
-            // Re-load and edit in place so other fields (db_path, backup
-            // settings) are preserved, then blank just the file's token copy.
-            let mut migrated = load_config();
-            migrated.remote = Some(RemoteConfig {
-                url: remote.url.clone(),
-                token: String::new(),
-            });
-            let _ = save_config(&migrated);
-        }
+        // so sync keeps working. Re-load and edit in place so other fields
+        // (db_path, backup settings) are preserved.
+        let mut migrated = load_config();
+        migrated.remote = Some(RemoteConfig {
+            url: remote.url.clone(),
+            token: String::new(),
+        });
+        let _ = save_config(&migrated);
     }
+    Some(remote)
+}
 
-    Ok(Some(remote))
+/// The sync server as the UI sees it: the URL only, never the token.
+#[derive(Serialize)]
+struct SyncServerInfo {
+    url: String,
+}
+
+#[tauri::command]
+fn get_sync_server() -> Option<SyncServerInfo> {
+    load_remote_config().map(|r| SyncServerInfo { url: r.url })
 }
 
 /// Explain why a sync-server request failed, step by step: DNS lookup, a raw TCP
@@ -695,7 +818,6 @@ fn get_remote_config() -> Result<Option<RemoteConfig>, String> {
 /// chain. The HTTP plugin's own error is just "error sending request for url",
 /// which hides the cause (e.g. a macOS Local Network denial shows up here as
 /// "No route to host"). Returns a single human-readable line; never fails.
-#[tauri::command]
 async fn diagnose_connection(url: String) -> String {
     use std::error::Error as _;
     use std::net::{TcpStream, ToSocketAddrs};
@@ -752,17 +874,62 @@ async fn diagnose_connection(url: String) -> String {
     parts.join(" · ")
 }
 
-/// Save the sync server to use. `url` is normalized (trailing slash trimmed).
-/// The token goes to the OS credential store; only the URL is written to
-/// config.json (with the token blanked) unless no store is available, in which
-/// case the token is kept in the file as a fallback. The local db_path is left
-/// untouched so disconnecting can fall back to it.
+/// HTTP client for the sync server. Redirects are not followed: one could carry
+/// the bearer token to another host or downgrade it to plain http.
+fn sync_http_client() -> Result<tauri_plugin_http::reqwest::Client, String> {
+    tauri_plugin_http::reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(120))
+        .redirect(tauri_plugin_http::reqwest::redirect::Policy::none())
+        .build()
+        .map_err(|e| e.to_string())
+}
+
+/// A friendly message for a failed request, with the step-by-step network
+/// diagnosis (DNS → TCP → HTTP error chain) appended so failures such as a
+/// macOS Local Network denial or a TLS problem are actionable.
+async fn network_failure(message: &str, url: &str) -> String {
+    format!("{message} ({})", diagnose_connection(url.to_string()).await)
+}
+
+/// Map a non-success status from the sync server to a user-facing error.
+fn sync_status_error(res: &tauri_plugin_http::reqwest::Response, fallback: &str) -> String {
+    let status = res.status();
+    if status.as_u16() == 401 {
+        return "Server rejected the token.".to_string();
+    }
+    if status.is_redirection() {
+        if let Some(loc) = res.headers().get("location").and_then(|v| v.to_str().ok()) {
+            return format!("The server redirected to {loc} — use that address instead.");
+        }
+    }
+    format!("{fallback} (HTTP {}).", status.as_u16())
+}
+
+/// Verify a sync server is reachable and accepts the token, then save it (the
+/// token to the OS credential store; config.json gets the URL, and the token
+/// only as a fallback when no store is available). Snippet reads/writes stay
+/// local; this only enables syncing.
 #[tauri::command]
-fn set_remote_config(url: String, token: String) -> Result<(), String> {
+async fn set_sync_server(url: String, token: String) -> Result<(), String> {
     let url = url.trim().trim_end_matches('/').to_string();
     if url.is_empty() {
-        return Err("Server URL is required".to_string());
+        return Err("Enter a server URL.".to_string());
     }
+    let health = format!("{url}/api/health");
+    let res = match sync_http_client()?.get(&health).bearer_auth(&token).send().await {
+        Ok(res) => res,
+        Err(_) => {
+            return Err(network_failure(
+                "Couldn't reach the server. Check the URL and that it's running.",
+                &health,
+            )
+            .await)
+        }
+    };
+    if !res.status().is_success() {
+        return Err(sync_status_error(&res, "Server error"));
+    }
+
     let stored = store_token_in_keyring(&token);
     let mut cfg = load_config();
     cfg.remote = Some(RemoteConfig {
@@ -772,6 +939,76 @@ fn set_remote_config(url: String, token: String) -> Result<(), String> {
         token: if stored { String::new() } else { token },
     });
     save_config(&cfg)
+}
+
+/// Result of a sync round trip.
+#[derive(Serialize)]
+struct SyncResult {
+    /// How many local rows the incoming server data inserted or updated.
+    applied: i64,
+    /// How many of those overwrote a diverging local edit (prior version kept
+    /// in that prompt's history).
+    conflicts: i64,
+    /// Live (non-deleted) snippets after the sync.
+    total: usize,
+}
+
+#[derive(Deserialize)]
+struct SyncResponse {
+    records: Vec<SyncRecord>,
+}
+
+/// Reconcile the local library with the configured sync server in one round
+/// trip: push every local record (tombstones included), receive the server's
+/// merged set, and apply it locally (newest edit wins per snippet). The token
+/// is attached here and never exposed to the webview.
+#[tauri::command]
+async fn sync_now(state: State<'_, Mutex<AppState>>) -> Result<SyncResult, String> {
+    let remote = load_remote_config().ok_or("No sync server configured.")?;
+    let local = {
+        let s = state.lock().map_err(|e| e.to_string())?;
+        let db = s.db.as_ref().ok_or("Database not initialized")?;
+        db.get_all_for_sync().map_err(|e| e.to_string())?
+    };
+    let payload = serde_json::to_vec(&serde_json::json!({ "records": local }))
+        .map_err(|e| e.to_string())?;
+
+    let endpoint = format!("{}/api/sync", remote.url);
+    let res = match sync_http_client()?
+        .post(&endpoint)
+        .header("Content-Type", "application/json")
+        .bearer_auth(&remote.token)
+        .body(payload)
+        .send()
+        .await
+    {
+        Ok(res) => res,
+        Err(_) => return Err(network_failure("Couldn't reach the sync server.", &endpoint).await),
+    };
+    if !res.status().is_success() {
+        return Err(sync_status_error(&res, "Sync failed"));
+    }
+    let bytes = res.bytes().await.map_err(|e| e.to_string())?;
+    let body: SyncResponse = serde_json::from_slice(&bytes)
+        .map_err(|_| "The sync server returned an unreadable response.".to_string())?;
+
+    // Clamp every record the server hands back before it touches the local DB,
+    // mirroring the server's own ingress normalization (a hostile or MITM'd
+    // server is otherwise trusted here).
+    let records: Vec<SyncRecord> = body
+        .records
+        .into_iter()
+        .map(validation::sanitize_sync_record)
+        .collect();
+    let total = records.iter().filter(|r| !r.deleted).count();
+    let s = state.lock().map_err(|e| e.to_string())?;
+    let db = s.db.as_ref().ok_or("Database not initialized")?;
+    let (applied, conflicts) = db.apply_sync_records(records).map_err(|e| e.to_string())?;
+    Ok(SyncResult {
+        applied,
+        conflicts,
+        total,
+    })
 }
 
 /// Forget the sync server and return to local mode. Removes both the OS-store
@@ -1218,9 +1455,10 @@ pub fn run() {
             restore_snippet,
             get_init_status,
             initialize_new_db,
-            use_existing_db,
+            create_db_with_dialog,
+            use_existing_db_with_dialog,
             get_database_path,
-            backup_database,
+            backup_database_with_dialog,
             get_backups_dir,
             backup_to_folder,
             get_backup_settings,
@@ -1232,11 +1470,11 @@ pub fn run() {
             get_ai_settings,
             set_ai_settings,
             ai_request,
-            restore_from_backup,
+            restore_from_backup_with_dialog,
             open_backups_dir,
-            get_remote_config,
-            diagnose_connection,
-            set_remote_config,
+            get_sync_server,
+            set_sync_server,
+            sync_now,
             clear_remote_config,
             get_all_for_sync,
             apply_sync_records,

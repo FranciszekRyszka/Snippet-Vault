@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-backup-database-with-dialog"
+description = "Enables the backup_database_with_dialog command without any pre-configured scope."
+commands.allow = ["backup_database_with_dialog"]
+
+[[permission]]
+identifier = "deny-backup-database-with-dialog"
+description = "Denies the backup_database_with_dialog command without any pre-configured scope."
+commands.deny = ["backup_database_with_dialog"]

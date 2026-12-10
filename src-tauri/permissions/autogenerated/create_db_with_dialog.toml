@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-create-db-with-dialog"
+description = "Enables the create_db_with_dialog command without any pre-configured scope."
+commands.allow = ["create_db_with_dialog"]
+
+[[permission]]
+identifier = "deny-create-db-with-dialog"
+description = "Denies the create_db_with_dialog command without any pre-configured scope."
+commands.deny = ["create_db_with_dialog"]
