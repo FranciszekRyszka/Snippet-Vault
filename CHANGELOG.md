@@ -16,6 +16,29 @@ ships.
 ### Security
 - **zod 3.25 → 4.6.7 (high).** Fixes memory exhaustion when validating
   oversized input.
+- **Sync server: auth rate limiting can no longer be bypassed or turned against
+  you.** Failed logins were counted per client using `X-Forwarded-For`, which a
+  client can set itself, so the limit could be dodged and a valid client could
+  be locked out. The header is now trusted only with `SNIPVAULT_TRUST_PROXY=1`
+  (set it behind a reverse proxy), and a valid token of 32+ characters is never
+  throttled. Shorter tokens trigger a startup warning.
+- **Sync server: unauthenticated mode is protected from other websites.** With
+  `SNIPVAULT_ALLOW_NO_AUTH=1` (and in `next dev`), a page the user visited could
+  add or change entries, or read the library via DNS rebinding. The server now
+  answers only to `localhost`, IP addresses and `SNIPVAULT_ALLOWED_HOSTS`, and
+  refuses cross-site writes. Writes with a non-JSON body get `415` in all modes.
+- **Sync server: input limits on every write.** Create, update and restore now
+  share the sync endpoint's size and type checks, and a far-future `updated_at`
+  is clamped so it can't pin a record above all later edits.
+- **Sync server: security headers** (`X-Frame-Options`, `nosniff`,
+  `Referrer-Policy`, a frame-blocking CSP).
+- **Desktop: the AI key never reaches the webview.** Requests to the AI
+  provider are now made by the Rust side, which refuses to send the key over
+  plain `http://` to a public host (local and private-network servers such as
+  Ollama still work).
+- **Desktop: the quick-capture window can only search, create and copy
+  snippets.** App commands are now granted per window; previously every window
+  could call every command.
 - **Next.js 16.4.2 → 16.4.6.** Fixes seven moderate advisories: cross-user
   cache disclosure/poisoning with `use cache`, an SVG rejection bypass in image
   optimization, HttpOnly cookie exposure on Edge routes, and cross-client

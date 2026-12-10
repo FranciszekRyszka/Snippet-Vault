@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-get-init-status"
+description = "Enables the get_init_status command without any pre-configured scope."
+commands.allow = ["get_init_status"]
+
+[[permission]]
+identifier = "deny-get-init-status"
+description = "Denies the get_init_status command without any pre-configured scope."
+commands.deny = ["get_init_status"]

@@ -28,6 +28,11 @@ async function api(path, init = {}) {
   return { status: res.status, body };
 }
 
+// "YYYY-MM-DD HH:MM:SS" (UTC), the stored timestamp format.
+function dbTimestamp(ms) {
+  return new Date(ms).toISOString().slice(0, 19).replace("T", " ");
+}
+
 function create(overrides = {}) {
   return api("/api/snippets", {
     method: "POST",
@@ -144,6 +149,33 @@ test("rate limit can't be dodged by rotating a forged x-forwarded-for prefix", a
   }
   const blocked = await bad(99);
   assert.equal(blocked.status, 429, "a forged leading hop must not reset the limit");
+});
+
+test("a valid strong token is never locked out by others' failed attempts", async () => {
+  if (!TOKEN || TOKEN.length < 32) return;
+  // Exhaust the bucket a legitimate client shares with an attacker...
+  const shared = "192.0.2." + Math.floor(Math.random() * 200 + 1);
+  for (let i = 0; i < 6; i++) {
+    await fetch(`${BASE}/api/health`, {
+      headers: { Authorization: "Bearer wrong-token", "x-forwarded-for": shared },
+    });
+  }
+  // ...the legitimate client still gets through.
+  const res = await fetch(`${BASE}/api/health`, {
+    headers: { ...auth, "x-forwarded-for": shared },
+  });
+  assert.equal(res.status, 200, "a valid token must bypass the failure limiter");
+});
+
+test("refuses a write whose body isn't declared as JSON", async () => {
+  // A cross-site HTML form can only send form/text bodies; requiring JSON forces
+  // a CORS preflight that such a page can't pass.
+  const res = await fetch(`${BASE}/api/snippets`, {
+    method: "POST",
+    headers: { ...auth, "Content-Type": "text/plain" },
+    body: JSON.stringify({ title: "csrf", code: "x", language: "text" }),
+  });
+  assert.equal(res.status, 415);
 });
 
 test("create defaults kind to prompt and returns a uuid", async () => {
@@ -479,8 +511,10 @@ test("sync overwrite of a diverged edit is counted and preserved to history", as
           kind: "prompt",
           copy_count: 0,
           last_used_at: null,
-          created_at: "2999-01-01 00:00:00",
-          updated_at: "2999-01-01 00:00:00",
+          // Newer than the local row, but within the server's clock-skew
+          // allowance (far-future stamps are clamped — see the next test).
+          created_at: dbTimestamp(Date.now() + 60 * 60 * 1000),
+          updated_at: dbTimestamp(Date.now() + 60 * 60 * 1000),
           deleted: false,
         },
       ],
@@ -604,4 +638,33 @@ test("older sync edit does not clobber a newer one (newest-wins)", async () => {
       records: [{ ...base, deleted: true, updated_at: "2026-08-04 12:00:01" }],
     }),
   });
+});
+
+test("sync clamps a far-future updated_at so it can't pin a record", async () => {
+  const uuid = "clamp-" + Math.random().toString(36).slice(2);
+  const res = await api("/api/sync", {
+    method: "POST",
+    headers: json,
+    body: JSON.stringify({
+      records: [
+        {
+          uuid,
+          title: "clamp-me",
+          code: "x",
+          language: "text",
+          created_at: "9999-12-31 23:59:59",
+          updated_at: "9999-12-31 23:59:59",
+          deleted: true, // tombstone: invisible to the rest of the suite
+        },
+      ],
+    }),
+  });
+  assert.equal(res.status, 200);
+  const rec = res.body.records.find((r) => r.uuid === uuid);
+  assert.ok(rec, "the record was stored");
+  const maxAllowed = Date.now() + 25 * 60 * 60 * 1000;
+  assert.ok(
+    Date.parse(rec.updated_at.replace(" ", "T") + "Z") < maxAllowed,
+    `updated_at was clamped (got ${rec.updated_at})`
+  );
 });

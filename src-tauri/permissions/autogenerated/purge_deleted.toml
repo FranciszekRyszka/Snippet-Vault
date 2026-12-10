@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-purge-deleted"
+description = "Enables the purge_deleted command without any pre-configured scope."
+commands.allow = ["purge_deleted"]
+
+[[permission]]
+identifier = "deny-purge-deleted"
+description = "Denies the purge_deleted command without any pre-configured scope."
+commands.deny = ["purge_deleted"]

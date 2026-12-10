@@ -2,9 +2,9 @@ import { dbForRequest, rowToSnippet, type Snippet } from "@/lib/db";
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { LANGUAGES } from "@/lib/languages";
-import { escapeLike, sanitizeTags, sanitizeModel, sanitizeKind, sanitizeColor, sanitizeCollection, sanitizeIcon, ftsMatchQuery } from "@/lib/api-utils";
+import { escapeLike, sanitizeTags, sanitizeModel, sanitizeKind, sanitizeColor, sanitizeCollection, sanitizeIcon, ftsMatchQuery, readJsonBody, snippetFieldsError, MAX_SNIPPET_BODY_BYTES } from "@/lib/api-utils";
 
-const validLanguages = LANGUAGES.map((l) => l.value);
+const validLanguages = new Set<string>(LANGUAGES.map((l) => l.value));
 
 // Sort key → a fixed ORDER BY fragment. Pinned (favorite) rows always lead so
 // pins stay on top in every mode. Keyed lookup (never interpolate the raw param)
@@ -104,28 +104,16 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const db = dbForRequest(request);
   try {
-    const body = await request.json();
+    const parsed = await readJsonBody(request, MAX_SNIPPET_BODY_BYTES);
+    if (!parsed.ok) {
+      return NextResponse.json({ error: parsed.error }, { status: parsed.status });
+    }
+    const body = (parsed.body ?? {}) as Record<string, unknown>;
     const { title, description, code, language, tags, model, kind, color, template, collection, icon } = body;
 
-    if (!title || !code || !language) {
-      return NextResponse.json(
-        { error: "Title, code, and language are required" },
-        { status: 400 }
-      );
-    }
-
-    if (title.length > 255) {
-      return NextResponse.json(
-        { error: "Title must be 255 characters or fewer" },
-        { status: 400 }
-      );
-    }
-
-    if (!validLanguages.includes(language)) {
-      return NextResponse.json(
-        { error: "Invalid language" },
-        { status: 400 }
-      );
+    const invalid = snippetFieldsError({ title, code, language, description }, validLanguages);
+    if (invalid) {
+      return NextResponse.json({ error: invalid }, { status: 400 });
     }
 
     const sanitizedTags = sanitizeTags(tags);

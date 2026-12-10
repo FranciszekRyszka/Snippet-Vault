@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-diagnose-connection"
+description = "Enables the diagnose_connection command without any pre-configured scope."
+commands.allow = ["diagnose_connection"]
+
+[[permission]]
+identifier = "deny-diagnose-connection"
+description = "Denies the diagnose_connection command without any pre-configured scope."
+commands.deny = ["diagnose_connection"]

@@ -33,6 +33,9 @@ services:
       # never left open by accident.
       SNIPVAULT_TOKEN: ${SNIPVAULT_TOKEN:-}
       SNIPVAULT_TOKENS: ${SNIPVAULT_TOKENS:-}
+      # Set to 1 when a reverse proxy (the Caddy/Traefik services below) sits in
+      # front, so failed logins are rate-limited per client. See .env.example.
+      SNIPVAULT_TRUST_PROXY: ${SNIPVAULT_TRUST_PROXY:-}
     volumes:
       - snipvault-data:/app/data
     # Poll the DB-backed health endpoint. It's behind the token gate, so the

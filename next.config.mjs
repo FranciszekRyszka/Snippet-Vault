@@ -8,6 +8,20 @@
 // isn't present there. Keeping it as .mjs avoids any runtime transpilation.
 const isTauriBuild = process.env.TAURI_BUILD === "true";
 
+// Baseline hardening headers for the self-hosted server (web UI + API). The
+// desktop bundle is a static export, where headers() doesn't apply — its CSP
+// lives in src-tauri/tauri.conf.json. The CSP here only adds directives that
+// can't break Next's inline bootstrap scripts.
+const securityHeaders = [
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "X-Frame-Options", value: "DENY" },
+  { key: "Referrer-Policy", value: "no-referrer" },
+  {
+    key: "Content-Security-Policy",
+    value: "frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'",
+  },
+];
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   ...(isTauriBuild ? { output: "export" } : {}),
@@ -16,6 +30,13 @@ const nextConfig = {
   images: {
     unoptimized: true,
   },
+  ...(isTauriBuild
+    ? {}
+    : {
+        async headers() {
+          return [{ source: "/:path*", headers: securityHeaders }];
+        },
+      }),
 };
 
 export default nextConfig;

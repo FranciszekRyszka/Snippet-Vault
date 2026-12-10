@@ -73,7 +73,9 @@ A token-protected server has **no browser interface** — opening its URL shows 
 short status page, not the app. That's expected: the token can only be entered in
 the desktop app's **Settings → Sync server**, so the server is a sync API, not a
 web app. (Running without a token — an intentionally open server via
-`SNIPVAULT_ALLOW_NO_AUTH=1` — does serve the full web UI in a browser.)
+`SNIPVAULT_ALLOW_NO_AUTH=1` — does serve the full web UI in a browser. It then
+answers only to `localhost`, IP addresses and the hostnames you list in
+`SNIPVAULT_ALLOWED_HOSTS`, and refuses writes from other websites.)
 
 Update to a newer version later:
 
@@ -237,8 +239,11 @@ Whichever you choose, the steps are the same shape:
 3. Bring it up (`docker compose up -d`) and point each desktop app at
    `https://<your-domain>` (no `:3000`).
 
-All three forward the client IP in `X-Forwarded-For`, which the server's auth
-rate-limiter uses to tell callers apart.
+All three forward the client IP in `X-Forwarded-For`. Set
+`SNIPVAULT_TRUST_PROXY=1` on the `snipvault` service so the auth rate-limiter
+uses it to tell callers apart (without it, all failed attempts share one
+bucket). Only set it behind a proxy — on a direct connection the header is
+client-controlled.
 
 ### Caddy (simplest — automatic certificates)
 
@@ -325,10 +330,16 @@ Your external backup tool can then simply watch `./backups/`.
   refuses every request rather than exposing the library.
 - Tokens are checked in **constant time** on every `/api` request, and each is
   scanned in full so timing can't reveal which user matched.
-- **Brute force is rate-limited.** Repeated failed auth attempts from one client
-  are throttled with a `429` (tune via `SNIPVAULT_RATELIMIT_MAX` /
-  `SNIPVAULT_RATELIMIT_WINDOW_MS`). Valid clients are never throttled. Behind a
-  reverse proxy this relies on the `X-Forwarded-For` header being set (Caddy does).
+- **Use a long random token** (32+ characters, e.g. `openssl rand -base64 32`;
+  `install.sh` generates one). The server warns at startup about shorter ones.
+- **Brute force is rate-limited.** Repeated failed auth attempts are throttled
+  with a `429` (tune via `SNIPVAULT_RATELIMIT_MAX` /
+  `SNIPVAULT_RATELIMIT_WINDOW_MS`). A valid token of 32+ characters is never
+  throttled, so others' failed attempts can't lock you out. Failures are counted
+  per client only behind a reverse proxy with `SNIPVAULT_TRUST_PROXY=1`;
+  otherwise they share one bucket.
+- **Writes must be JSON.** State-changing requests with any other body type get
+  `415`, which also stops cross-site form submissions.
 - Traffic is **plain HTTP** unless you front it with TLS. On a trusted home LAN
   that's usually fine; expose it more widely and you should use HTTPS — see
   [HTTPS with Caddy](#https-with-caddy).

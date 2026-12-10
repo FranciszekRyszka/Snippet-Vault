@@ -7,6 +7,12 @@ import {
   parseId,
   validTimestampOr,
   ftsMatchQuery,
+  clampFutureTimestamp,
+  formatDbTimestamp,
+  readJsonBody,
+  snippetFieldsError,
+  MAX_CLOCK_SKEW_MS,
+  MAX_CODE_LEN,
 } from "./api-utils";
 
 // These pure helpers guard every web write path and mirror the desktop's
@@ -100,5 +106,54 @@ describe("escapeLike", () => {
     expect(escapeLike("100%")).toBe("100\\%");
     expect(escapeLike("a_b")).toBe("a\\_b");
     expect(escapeLike("c\\d")).toBe("c\\\\d");
+  });
+});
+
+describe("snippetFieldsError", () => {
+  const langs = new Set(["text", "python"]);
+  const ok = { title: "t", code: "c", language: "text", description: undefined };
+  it("accepts a valid snippet", () => {
+    expect(snippetFieldsError(ok, langs)).toBeNull();
+  });
+  it("rejects missing or non-string core fields", () => {
+    expect(snippetFieldsError({ ...ok, title: "" }, langs)).toMatch(/required/);
+    expect(snippetFieldsError({ ...ok, title: { a: 1 } }, langs)).toMatch(/required/);
+    expect(snippetFieldsError({ ...ok, code: ["x"] }, langs)).toMatch(/required/);
+    expect(snippetFieldsError({ ...ok, language: undefined }, langs)).toMatch(/required/);
+  });
+  it("enforces length caps and types", () => {
+    expect(snippetFieldsError({ ...ok, title: "x".repeat(256) }, langs)).toMatch(/Title/);
+    expect(snippetFieldsError({ ...ok, code: "x".repeat(MAX_CODE_LEN + 1) }, langs)).toMatch(/Content/);
+    expect(snippetFieldsError({ ...ok, description: 5 }, langs)).toMatch(/Description/);
+    expect(snippetFieldsError({ ...ok, language: "cobol" }, langs)).toBe("Invalid language");
+  });
+});
+
+describe("clampFutureTimestamp", () => {
+  const now = Date.parse("2026-12-10T12:00:00Z");
+  it("leaves past and near-future stamps alone", () => {
+    expect(clampFutureTimestamp("2020-01-01 00:00:00", now)).toBe("2020-01-01 00:00:00");
+    expect(clampFutureTimestamp("2026-12-10 18:00:00", now)).toBe("2026-12-10 18:00:00");
+  });
+  it("clamps stamps beyond the skew allowance to now", () => {
+    expect(clampFutureTimestamp("9999-12-31 23:59:59", now)).toBe("2026-12-10 12:00:00");
+    const justOver = formatDbTimestamp(now + MAX_CLOCK_SKEW_MS + 1000);
+    expect(clampFutureTimestamp(justOver, now)).toBe("2026-12-10 12:00:00");
+  });
+});
+
+describe("readJsonBody", () => {
+  const req = (body: string, headers: Record<string, string> = {}) =>
+    new Request("http://x/api", { method: "POST", body, headers });
+  it("parses a body within the cap", async () => {
+    expect(await readJsonBody(req('{"a":1}'), 100)).toEqual({ ok: true, body: { a: 1 } });
+  });
+  it("rejects an oversized body even when Content-Length lies", async () => {
+    const big = JSON.stringify({ a: "x".repeat(200) });
+    expect((await readJsonBody(req(big), 100)).ok).toBe(false);
+    expect(await readJsonBody(req(big, { "content-length": "5" }), 100)).toMatchObject({ status: 413 });
+  });
+  it("reports invalid JSON as 400", async () => {
+    expect(await readJsonBody(req("{nope"), 100)).toMatchObject({ ok: false, status: 400 });
   });
 });
