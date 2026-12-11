@@ -648,7 +648,7 @@ impl Database {
     /// state itself propagates. Returns how many were purged.
     pub fn purge_deleted(&self) -> Result<i64> {
         let conn = self.conn.lock().unwrap();
-        let now = chrono::Utc::now().format("%Y-%m-%d %H:%M:%S").to_string();
+        let now = crate::timefmt::now_utc();
         let n = conn.execute(
             "UPDATE snippets SET title = '', description = '', code = '', tags = '[]', model = '', updated_at = ? WHERE deleted = 1 AND (title != '' OR code != '')",
             params![now],
@@ -666,11 +666,9 @@ impl Database {
             return Ok(0);
         }
         let conn = self.conn.lock().unwrap();
-        let now = chrono::Utc::now();
-        let cutoff = (now - chrono::Duration::days(days))
-            .format("%Y-%m-%d %H:%M:%S")
-            .to_string();
-        let now_str = now.format("%Y-%m-%d %H:%M:%S").to_string();
+        let now = jiff::Timestamp::now();
+        let cutoff = crate::timefmt::days_before_utc(now, days);
+        let now_str = crate::timefmt::format_utc(now);
         let n = conn.execute(
             "UPDATE snippets SET title = '', description = '', code = '', tags = '[]', model = '', updated_at = ? \
              WHERE deleted = 1 AND (title != '' OR code != '') AND updated_at < ?",
@@ -697,7 +695,7 @@ impl Database {
         }
 
         let conn = self.conn.lock().unwrap();
-        let now = chrono::Utc::now().format("%Y-%m-%d %H:%M:%S").to_string();
+        let now = crate::timefmt::now_utc();
 
         let rows: Vec<(i64, String)> = {
             let mut stmt = conn.prepare("SELECT id, tags FROM snippets WHERE deleted = 0")?;
@@ -763,7 +761,7 @@ impl Database {
         let collection = input.collection.unwrap_or_default();
         let icon = input.icon.unwrap_or_default();
         let device = self.device_name();
-        let now = chrono::Utc::now().format("%Y-%m-%d %H:%M:%S").to_string();
+        let now = crate::timefmt::now_utc();
         let uuid = uuid::Uuid::new_v4().to_string();
 
         conn.execute(
@@ -789,7 +787,7 @@ impl Database {
         let collection = input.collection.unwrap_or_default();
         let icon = input.icon.unwrap_or_default();
         let device = self.device_name();
-        let now = chrono::Utc::now().format("%Y-%m-%d %H:%M:%S").to_string();
+        let now = crate::timefmt::now_utc();
 
         // Capture the pre-edit state as a revision so it can be viewed/restored.
         // Skip when nothing actually changed (a no-op save shouldn't add
@@ -877,7 +875,7 @@ impl Database {
     /// from every read).
     pub fn delete_snippet(&self, id: i64) -> Result<bool> {
         let conn = self.conn.lock().unwrap();
-        let now = chrono::Utc::now().format("%Y-%m-%d %H:%M:%S").to_string();
+        let now = crate::timefmt::now_utc();
         let rows_affected = conn.execute(
             "UPDATE snippets SET deleted = 1, updated_at = ? WHERE id = ? AND deleted = 0",
             params![now, id],
@@ -889,7 +887,7 @@ impl Database {
     pub fn set_favorite(&self, id: i64, favorite: bool) -> Result<Option<Snippet>> {
         let conn = self.conn.lock().unwrap();
         // Bump updated_at so a pin/unpin wins during sync (newest edit wins).
-        let now = chrono::Utc::now().format("%Y-%m-%d %H:%M:%S").to_string();
+        let now = crate::timefmt::now_utc();
         let rows_affected = conn.execute(
             "UPDATE snippets SET favorite = ?, updated_at = ? WHERE id = ?",
             params![favorite as i64, now, id],
@@ -906,7 +904,7 @@ impl Database {
     /// Record that a snippet was copied: bump its usage count and stamp the time.
     pub fn record_copy(&self, id: i64) -> Result<Option<Snippet>> {
         let conn = self.conn.lock().unwrap();
-        let now = chrono::Utc::now().format("%Y-%m-%d %H:%M:%S").to_string();
+        let now = crate::timefmt::now_utc();
         let rows_affected = conn.execute(
             "UPDATE snippets SET copy_count = copy_count + 1, last_used_at = ? WHERE id = ?",
             params![now, id],
@@ -943,7 +941,7 @@ impl Database {
         let device = self.device_name();
         if !s.uuid.is_empty() {
             let conn = self.conn.lock().unwrap();
-            let now = chrono::Utc::now().format("%Y-%m-%d %H:%M:%S").to_string();
+            let now = crate::timefmt::now_utc();
             let affected = conn.execute(
                 "UPDATE snippets SET deleted = 0, last_device = ?, updated_at = ? WHERE uuid = ?",
                 params![device, now, s.uuid],
@@ -1822,9 +1820,7 @@ mod sqli_tests {
         // Backdate b's tombstone to 40 days ago (a was just deleted → recent).
         {
             let conn = db.conn.lock().unwrap();
-            let old = (chrono::Utc::now() - chrono::Duration::days(40))
-                .format("%Y-%m-%d %H:%M:%S")
-                .to_string();
+            let old = crate::timefmt::days_before_utc(jiff::Timestamp::now(), 40);
             conn.execute(
                 "UPDATE snippets SET updated_at = ? WHERE id = ?",
                 params![old, b.id],
