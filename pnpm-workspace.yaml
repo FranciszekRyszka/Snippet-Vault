@@ -6,21 +6,8 @@ onlyBuiltDependencies:
   - sharp
   - "@tauri-apps/cli"
 
-# Advisories waived for `pnpm audit`. Every ID here is BUILD-TIME-only and
-# transitive, pinned by upstream (Next's bundled image/CSS tooling, or the
-# Tailwind/autoprefixer chain). The server image runs `next start` over prebuilt
-# output, so none are reachable by a request at runtime. The runtime-reachable
-# surface (next itself, better-sqlite3) is NOT waived and still fails CI. Full
-# rationale in security.md; revisit these on Next/Tailwind upgrades.
-auditConfig:
-  ignoreGhsas:
-    - GHSA-f88m-g3jw-g9cj # sharp: inherited libvips CVEs (Next image opt; images.unoptimized)
-    - GHSA-6g55-p6wh-862q # postcss: arbitrary file read (build-time CSS, Next-bundled)
-    - GHSA-fxqj-rqcc-2cmp # postcss: incomplete fix of the above (build-time CSS, Next-bundled)
-    - GHSA-r28c-9q8g-f849 # postcss: source-map path traversal (build-time CSS)
-    - GHSA-qx2v-qp2m-jg93 # postcss: XSS via unescaped </style> (build-time CSS)
-    - GHSA-28wg-ghj8-5hjv # nanoid: non-secure generator loop (only via postcss; build-time CSS)
-    - GHSA-2v37-7h3g-55p8 # nanoid: custom generator loop (only via postcss; build-time CSS)
-    - GHSA-48c2-rrv3-qjmp # yaml: stack overflow parsing config (tailwind build)
-    - GHSA-c2c7-rcm5-vvqj # picomatch: ReDoS (tailwind glob, build-time)
-    - GHSA-3v7f-55p6-f55p # picomatch: method injection (tailwind glob, build-time)
+# Force the patched picomatch 2.x (GHSA-c2c7-rcm5-vvqj, GHSA-3v7f-55p6-f55p).
+# tailwindcss 3's chokidar/micromatch all accept ^2.3.x, but pnpm keeps the
+# locked 2.3.1 on a plain update. Remove once nothing resolves picomatch < 2.3.2.
+overrides:
+  "picomatch@<2.3.2": "2.3.2"

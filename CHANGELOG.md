@@ -59,6 +59,13 @@ ships.
   together with a mismatched `-wal` file could return leftover process memory
   in query results. Reachable through *Use existing database* and *Restore from
   backup*. `cargo audit` now reports no vulnerabilities.
+- **Sync server: bundled SQLite 3.53 → 3.54.1** (`better-sqlite3` 12.10 →
+  13.2), the same CVE-2026-119375 fix the desktop app got. Requires Node 22+.
+- **No more waived audit findings.** The build-time advisories previously
+  ignored in `pnpm audit` (postcss, picomatch, yaml) are fixed by updating
+  those packages, and the two `quick-xml` advisories ignored in `cargo audit`
+  no longer apply. CI now audits all npm dependencies (dev tooling included)
+  and fails on any Rust or npm vulnerability.
 - **CI: third-party actions pinned to commit SHAs** in every workflow
   (`pnpm/action-setup`, `dtolnay/rust-toolchain`), so a moved tag can't change
   what runs in CI or the release build.
@@ -69,6 +76,8 @@ ships.
 
 ### Changed
 - Dependency updates: Rust `dirs` 5 → 6.
+- Desktop: date handling moved from the unmaintained `chrono` crate to `jiff`
+  (already used by Tauri); stored timestamps are unchanged.
 
 ### Removed
 - **40 unused JS packages and 49 unused frontend files.** The app uses

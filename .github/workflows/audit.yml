@@ -44,13 +44,10 @@ jobs:
 
       - name: Audit Rust dependencies
         working-directory: ./src-tauri
-        # Waived IDs are both BUILD-TIME advisories in quick-xml, pulled in only
-        # via plist -> tauri-utils to parse our own Info.plist during the Tauri
-        # build — not reachable at runtime, and pinned by plist/tauri upstream
-        # (can't move to >=0.41 without them moving). Rationale in security.md.
-        # The unmaintained gtk-rs GTK3 warnings are warnings (not vulns) and
-        # don't fail the run. Runtime crates are NOT waived and still fail CI.
-        run: cargo audit --ignore RUSTSEC-2026-0194 --ignore RUSTSEC-2026-0195
+        # No advisories are waived: any vulnerability fails the run. Warnings
+        # (unmaintained/unsound crates pulled in by Tauri upstream) are reported
+        # but don't fail it.
+        run: cargo audit
 
   pnpm-audit:
     runs-on: ubuntu-latest
@@ -72,8 +69,7 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      # Fail only on production-dependency advisories — that's what ships in the
-      # server image and the desktop bundle. Dev/build-time tooling is reported
-      # but doesn't break the build.
-      - name: Audit production dependencies
-        run: pnpm audit --prod
+      # Audit every dependency, dev and build tooling included, with nothing
+      # waived: a compromised build tool reaches the shipped artifacts too.
+      - name: Audit all dependencies
+        run: pnpm audit

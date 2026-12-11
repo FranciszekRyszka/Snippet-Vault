@@ -21,7 +21,6 @@ const MAX_TAGS: usize = 20;
 // directions bound the same fields to the same sizes.
 const MAX_CODE_LEN: usize = 500_000;
 const MAX_DESC_LEN: usize = 100_000;
-const TIMESTAMP_FMT: &str = "%Y-%m-%d %H:%M:%S";
 
 /// Languages accepted by the app. Kept in sync with lib/languages.ts.
 const VALID_LANGUAGES: &[&str] = &[
@@ -110,7 +109,7 @@ fn normalize_icon(icon: Option<String>) -> String {
 
 /// Return `ts` if it parses as our stored timestamp format, else `fallback`.
 fn valid_timestamp_or(ts: &str, fallback: &str) -> String {
-    if chrono::NaiveDateTime::parse_from_str(ts, TIMESTAMP_FMT).is_ok() {
+    if crate::timefmt::is_db_timestamp(ts) {
         ts.to_string()
     } else {
         fallback.to_string()
@@ -171,12 +170,12 @@ pub fn sanitize_restore(mut s: Snippet) -> Result<Snippet, String> {
     s.icon = normalize_icon(Some(s.icon));
     s.copy_count = s.copy_count.clamp(0, i64::MAX - 1);
 
-    let now = chrono::Utc::now().format(TIMESTAMP_FMT).to_string();
+    let now = crate::timefmt::now_utc();
     s.created_at = valid_timestamp_or(&s.created_at, &now);
     s.updated_at = valid_timestamp_or(&s.updated_at, &now);
     s.last_used_at = s
         .last_used_at
-        .filter(|ts| chrono::NaiveDateTime::parse_from_str(ts, TIMESTAMP_FMT).is_ok());
+        .filter(|ts| crate::timefmt::is_db_timestamp(ts));
     Ok(s)
 }
 
@@ -192,7 +191,7 @@ pub fn sanitize_restore(mut s: Snippet) -> Result<Snippet, String> {
 /// invalid timestamp falls back to "now", which still loses to any genuinely
 /// newer edit, so it degrades gracefully instead of pinning the row.
 pub fn sanitize_sync_record(mut r: SyncRecord) -> SyncRecord {
-    let now = chrono::Utc::now().format(TIMESTAMP_FMT).to_string();
+    let now = crate::timefmt::now_utc();
     r.title = truncate_chars(&r.title, MAX_TITLE_LEN);
     r.description = truncate_chars(&r.description, MAX_DESC_LEN);
     r.code = truncate_chars(&r.code, MAX_CODE_LEN);
@@ -208,7 +207,7 @@ pub fn sanitize_sync_record(mut r: SyncRecord) -> SyncRecord {
     r.updated_at = valid_timestamp_or(&r.updated_at, &now);
     r.last_used_at = r
         .last_used_at
-        .filter(|ts| chrono::NaiveDateTime::parse_from_str(ts, TIMESTAMP_FMT).is_ok());
+        .filter(|ts| crate::timefmt::is_db_timestamp(ts));
     r
 }
 

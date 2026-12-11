@@ -1,4 +1,5 @@
 mod db;
+mod timefmt;
 mod validation;
 
 use db::{Database, CreateSnippetInput, UpdateSnippetInput, Snippet, SnippetRevision, SyncRecord};
@@ -340,7 +341,7 @@ fn backups_dir() -> PathBuf {
 /// A filesystem-friendly local timestamp, e.g. `20260809-181245`. Sorts
 /// lexically in chronological order, which the pruning below relies on.
 fn backup_timestamp() -> String {
-    chrono::Local::now().format("%Y%m%d-%H%M%S").to_string()
+    timefmt::local_compact_now()
 }
 
 /// Whether a snapshot was written in the last 24 hours — used to throttle the

@@ -477,10 +477,8 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5431821880927e54cba8ee9780c01a498b96e7ae3e8fc9916bdd85c073c1e8cb"
 dependencies = [
  "iana-time-zone",
- "js-sys",
  "num-traits",
  "serde",
- "wasm-bindgen",
  "windows-link 0.2.1",
 ]
 
@@ -3792,8 +3790,8 @@ checksum = "3244542535d5de959d90ec55d1b5ff0fd2bb7b1310223907d5f11932847f7b59"
 name = "snipvault"
 version = "4.1.0"
 dependencies = [
- "chrono",
  "dirs 6.0.0",
+ "jiff 1.1.1",
  "keyring",
  "rusqlite",
  "serde",
