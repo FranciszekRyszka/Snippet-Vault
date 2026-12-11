@@ -36,5 +36,7 @@ website.md
 # Ad-hoc log dumps pasted for debugging
 *.log
 
-# Local security review notes (unpatched findings; keep out of the public repo)
+# Local notes kept out of the public repo: security review findings and the
+# AI prompting history.
 vulnerabilities.md
+prompting.md
