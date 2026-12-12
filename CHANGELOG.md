@@ -69,8 +69,9 @@ ships.
 - **Sync server container hardened.** `docker-compose.yml` and the compose
   file `install.sh` generates now run the server with a read-only root
   filesystem, `tmpfs` for its scratch paths, all Linux capabilities dropped
-  and `no-new-privileges`. The `node:24-slim` base image is pinned by digest,
-  and Dependabot now tracks it so security patches still arrive.
+  and `no-new-privileges`. The base image moves to `node:26-slim` (Node 26
+  LTS) and is pinned by digest; Dependabot tracks the digest so security
+  patches still arrive, while moves to a new Node major stay manual.
 - **Desktop: no `'unsafe-inline'` for scripts in the CSP.** Tauri adds a hash
   for each inline script in the bundled pages at build time, so `script-src
   'self'` still runs the app's own bootstrap scripts while any injected inline

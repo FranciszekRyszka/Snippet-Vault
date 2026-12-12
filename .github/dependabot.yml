@@ -14,6 +14,15 @@ updates:
     groups:
       npm-minor-patch:
         update-types: ["minor", "patch"]
+    ignore:
+      # tailwind-merge 3 supports only Tailwind CSS v4; move together with a
+      # Tailwind v4 migration.
+      - dependency-name: "tailwind-merge"
+        update-types: ["version-update:semver-major"]
+      # Node types must match the oldest runtime we run on (CI: Node 22);
+      # bump them by hand together with the runtime.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
 
   # Rust crates for the Tauri desktop app.
   - package-ecosystem: "cargo"
@@ -42,3 +51,8 @@ updates:
     schedule:
       interval: "weekly"
       day: "monday"
+    ignore:
+      # Majors are moved by hand, from one LTS line to the next; Dependabot
+      # would otherwise propose short-lived odd releases (e.g. Node 25).
+      - dependency-name: "node"
+        update-types: ["version-update:semver-major"]
