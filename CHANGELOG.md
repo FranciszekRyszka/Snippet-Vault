@@ -92,6 +92,8 @@ ships.
 - CI, security audit and release builds run on Node 26 LTS (was Node 22),
   matching the sync server's Docker image. Running the server without Docker
   still needs Node 22+ (the docs said 20+, below `better-sqlite3`'s minimum).
+- TypeScript 5.7 → 7.0 (the native compiler) for type checking; Next.js
+  16.5 runs it during `next build`. No code changes were needed.
 
 ### Fixed
 - **macOS: sync to a LAN server failing with "No route to host (os error 65)"**
