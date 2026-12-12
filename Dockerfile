@@ -6,7 +6,7 @@
 
 # ---- Build stage: install deps (incl. native better-sqlite3) and build -------
 # Base image pinned by digest (Dependabot bumps it); tag kept for readability.
-FROM node:24-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 AS builder
+FROM node:26-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS builder
 WORKDIR /app
 
 # Toolchain needed to compile the better-sqlite3 native addon.
@@ -14,7 +14,8 @@ RUN apt-get update \
   && apt-get install -y --no-install-recommends python3 make g++ \
   && rm -rf /var/lib/apt/lists/*
 
-RUN corepack enable
+# Node 25+ no longer bundles corepack, so install pnpm (same major as CI) from npm.
+RUN npm install -g pnpm@11.5.3
 
 # Install with the committed lockfile for reproducible builds. pnpm-workspace.yaml
 # carries the onlyBuiltDependencies allowlist, without which a non-interactive
@@ -31,7 +32,7 @@ RUN pnpm build
 RUN pnpm prune --prod
 
 # ---- Runtime stage: minimal image that runs `next start` ---------------------
-FROM node:24-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 AS runner
+FROM node:26-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS runner
 WORKDIR /app
 
 ENV NODE_ENV=production
@@ -54,7 +55,7 @@ EXPOSE 3000
 # trigger its pre-run "verify deps" check, which — because node_modules was
 # pruned to prod-only — tries to reinstall/purge at startup and aborts without a
 # TTY (ERR_PNPM_ABORTED_REMOVE_MODULES_DIR_NO_TTY), crash-looping the container.
-# Invoking the Next binary skips pnpm (and the corepack download) entirely.
+# Invoking the Next binary skips pnpm entirely (it isn't in the runtime image).
 # `-H 0.0.0.0` binds all interfaces so the server is reachable across the LAN;
 # the port comes from $PORT (3000).
 CMD ["node_modules/.bin/next", "start", "-H", "0.0.0.0"]
