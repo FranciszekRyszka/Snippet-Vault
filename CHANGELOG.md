@@ -13,6 +13,12 @@ ships.
 
 ## [Unreleased]
 
+### Added
+- **macOS: "Open Local Network settings" button.** When sync fails because
+  macOS's Local Network privacy control blocks SnipVault (`os error 65`), the
+  error in Settings and in the first-run setup now has a button that opens
+  System Settings → Privacy & Security → Local Network directly.
+
 ### Security
 - **Security policy** (`.github/SECURITY.md`): supported versions, how to
   report a vulnerability privately through GitHub, and what is in scope.

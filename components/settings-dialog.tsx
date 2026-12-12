@@ -60,6 +60,7 @@ import {
   type AvailableUpdate,
 } from "@/lib/updater";
 import { getAiSettings, setAiSettings } from "@/lib/ai";
+import { LocalNetworkButton } from "./local-network-button";
 
 type SettingsDialogProps = {
   onClose: () => void;
@@ -692,6 +693,7 @@ export function SettingsDialog({
                 {syncError}
               </p>
             )}
+            <LocalNetworkButton error={syncError} />
           </div>
 
           <div className="border-t border-border pt-5">

@@ -491,6 +491,12 @@ export async function openBackupsDir(): Promise<void> {
   await invoke("open_backups_dir");
 }
 
+// macOS only: open System Settings → Privacy & Security → Local Network, where
+// the user re-grants access when sync fails with "os error 65".
+export async function openLocalNetworkSettings(): Promise<void> {
+  await invoke("open_local_network_settings");
+}
+
 // Opt-in automatic-backup settings: whether to snapshot on launch (at most once
 // a day) and how many snapshots to keep.
 export type BackupSettings = {
