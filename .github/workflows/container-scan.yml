@@ -1,0 +1,72 @@
+# Scans the sync-server Docker image with Trivy. The npm and Rust dependency
+# audits (audit.yml) and CodeQL can't see what the image itself ships: the
+# Debian packages of the node base image and the npm bundled with Node. Results
+# go to the repo's Security tab (code scanning) rather than failing the build,
+# since base images almost always carry some CVEs without a fix yet.
+#
+# Runs when the image's inputs change, plus a weekly schedule so newly disclosed
+# CVEs in an unchanged image are still caught.
+name: Container scan
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "Dockerfile"
+      - ".dockerignore"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - ".github/workflows/container-scan.yml"
+  pull_request:
+    paths:
+      - "Dockerfile"
+      - ".dockerignore"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - ".github/workflows/container-scan.yml"
+  schedule:
+    - cron: "0 6 * * 1" # Mondays 06:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  trivy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write # upload the SARIF report to code scanning
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # Built locally from this commit and never pushed: the scan covers exactly
+      # what a release from here would publish.
+      - name: Build image
+        run: docker build -t snipvault-server:scan .
+
+      # Pinned to a commit, not a tag: trivy-action's tags were hijacked in
+      # 2026 to ship a credential stealer. v0.36.0 was released after that
+      # incident; it installs Trivy v0.70.0 by default.
+      - name: Scan image with Trivy
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: snipvault-server:scan
+          format: sarif
+          output: trivy-image.sarif
+          # Only findings that have a fix and matter: keeps the Security tab
+          # actionable instead of listing every unpatched Debian CVE.
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          limit-severities-for-sarif: true
+          exit-code: "0"
+
+      - name: Upload results to code scanning
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          sarif_file: trivy-image.sarif
+          category: trivy-image

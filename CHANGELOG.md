@@ -28,6 +28,9 @@ ships.
   System Settings → Privacy & Security → Local Network directly.
 
 ### Security
+- **Container scanning.** The sync-server Docker image is now scanned with
+  Trivy when its inputs change and weekly, so known vulnerabilities in the
+  base image's system packages show up in the repository's Security tab.
 - **Security policy** (`.github/SECURITY.md`): supported versions, how to
   report a vulnerability privately through GitHub, and what is in scope.
 - **zod 3.25 → 4.6.7 (high).** Fixes memory exhaustion when validating
