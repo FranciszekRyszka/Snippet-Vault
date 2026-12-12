@@ -22,6 +22,10 @@ ships.
   only on the device that holds the key; sync and JSON export keep working as
   a portable copy. Turning encryption off converts the file back to plain
   SQLite. Backups made before encrypting stay unencrypted.
+- **macOS: "Open Local Network settings" button.** When sync fails because
+  macOS's Local Network privacy control blocks SnipVault (`os error 65`), the
+  error in Settings and in the first-run setup now has a button that opens
+  System Settings → Privacy & Security → Local Network directly.
 
 ### Security
 - **Security policy** (`.github/SECURITY.md`): supported versions, how to

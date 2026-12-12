@@ -792,6 +792,30 @@ fn convert_database(db: Database, new_key: Option<&str>) -> (Option<Database>, R
     }
 }
 
+/// The System Settings pane for Local Network privacy (macOS 15+). Fixed here,
+/// never taken from the frontend, so the command can't open arbitrary URLs.
+#[cfg(target_os = "macos")]
+const LOCAL_NETWORK_SETTINGS_URL: &str =
+    "x-apple.systempreferences:com.apple.preference.security?Privacy_LocalNetwork";
+
+/// Open System Settings → Privacy & Security → Local Network, so a user whose
+/// sync fails with `os error 65` can re-grant access in one click.
+#[tauri::command]
+fn open_local_network_settings() -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    {
+        std::process::Command::new("open")
+            .arg(LOCAL_NETWORK_SETTINGS_URL)
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| e.to_string())
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        Err("Local Network settings exist only on macOS.".to_string())
+    }
+}
+
 // ---- Sync server (remote) configuration -----------------------------------
 
 // The sync token is a secret, so it's kept in the OS credential store (Windows
@@ -1685,6 +1709,7 @@ pub fn run() {
             open_backups_dir,
             get_db_encryption,
             set_db_encryption,
+            open_local_network_settings,
             get_sync_server,
             set_sync_server,
             sync_now,

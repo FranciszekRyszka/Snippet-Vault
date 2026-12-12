@@ -627,6 +627,12 @@
           "markdownDescription": "Enables the open_backups_dir command without any pre-configured scope."
         },
         {
+          "description": "Enables the open_local_network_settings command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-open-local-network-settings",
+          "markdownDescription": "Enables the open_local_network_settings command without any pre-configured scope."
+        },
+        {
           "description": "Enables the purge_deleted command without any pre-configured scope.",
           "type": "string",
           "const": "allow-purge-deleted",
@@ -865,6 +871,12 @@
           "type": "string",
           "const": "deny-open-backups-dir",
           "markdownDescription": "Denies the open_backups_dir command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the open_local_network_settings command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-open-local-network-settings",
+          "markdownDescription": "Denies the open_local_network_settings command without any pre-configured scope."
         },
         {
           "description": "Denies the purge_deleted command without any pre-configured scope.",

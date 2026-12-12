@@ -39,6 +39,7 @@
     "allow-open-backups-dir",
     "allow-get-db-encryption",
     "allow-set-db-encryption",
+    "allow-open-local-network-settings",
     "allow-get-sync-server",
     "allow-set-sync-server",
     "allow-sync-now",
