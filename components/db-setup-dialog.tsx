@@ -16,6 +16,7 @@ import {
   saveSyncServer,
 } from "@/lib/tauri-api";
 import { runSync } from "@/hooks/use-sync";
+import { LocalNetworkButton } from "./local-network-button";
 
 type DbSetupDialogProps = {
   // Called once a database has been created or selected.
@@ -230,6 +231,7 @@ export function DbSetupDialog({ onComplete }: DbSetupDialogProps) {
             {error}
           </p>
         )}
+        <LocalNetworkButton error={error} />
       </div>
     </div>
   );
