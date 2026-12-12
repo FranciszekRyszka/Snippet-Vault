@@ -6,7 +6,7 @@
 
 # ---- Build stage: install deps (incl. native better-sqlite3) and build -------
 # Base image pinned by digest (Dependabot bumps it); tag kept for readability.
-FROM node:24-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 AS builder
+FROM node:25-slim@sha256:81db02c4b671288a03915da9534dbd54f96d0e7c24d80ccc54f5b36b2e684370 AS builder
 WORKDIR /app
 
 # Toolchain needed to compile the better-sqlite3 native addon.
@@ -31,7 +31,7 @@ RUN pnpm build
 RUN pnpm prune --prod
 
 # ---- Runtime stage: minimal image that runs `next start` ---------------------
-FROM node:24-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 AS runner
+FROM node:25-slim@sha256:81db02c4b671288a03915da9534dbd54f96d0e7c24d80ccc54f5b36b2e684370 AS runner
 WORKDIR /app
 
 ENV NODE_ENV=production
