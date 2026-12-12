@@ -48,6 +48,22 @@ jobs:
       - name: Build image
         run: docker build -t snipvault-server:scan .
 
+      # The runtime image is stripped down (no npm, patched packages), so make
+      # sure the server still starts and answers before scanning it.
+      - name: Smoke-test image
+        run: |
+          docker run -d --name snipvault-smoke -p 3000:3000 \
+            -e SNIPVAULT_TOKEN=smoke-test-token-0123456789abcdef0123 snipvault-server:scan
+          for i in $(seq 1 30); do
+            if curl -fsS -H "Authorization: Bearer smoke-test-token-0123456789abcdef0123" \
+                 http://127.0.0.1:3000/api/health; then
+              echo; echo "Server is up"; docker rm -f snipvault-smoke; exit 0
+            fi
+            sleep 2
+          done
+          docker logs snipvault-smoke
+          exit 1
+
       # Pinned to a commit, not a tag: trivy-action's tags were hijacked in
       # 2026 to ship a credential stealer. v0.36.0 was released after that
       # incident; it installs Trivy v0.70.0 by default.

@@ -28,6 +28,10 @@ ships.
   System Settings → Privacy & Security → Local Network directly.
 
 ### Security
+- **Leaner, patched sync-server image.** The Docker image no longer ships npm
+  and npx, which the server never runs and which carried most of the image's
+  known vulnerabilities, and it applies Debian security updates at build time
+  instead of waiting for a new base image.
 - **Container scanning.** The sync-server Docker image is now scanned with
   Trivy when its inputs change and weekly, so known vulnerabilities in the
   base image's system packages show up in the repository's Security tab.

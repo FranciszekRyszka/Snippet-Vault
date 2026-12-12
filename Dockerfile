@@ -38,8 +38,19 @@ WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=3000
 
-# The SQLite file lives here; declared as a volume so data survives rebuilds.
-RUN mkdir -p /app/data && chown -R node:node /app
+# Harden the runtime image:
+# - apply Debian security updates published after the base image was built
+#   (the pinned digest only moves when Dependabot bumps it);
+# - remove npm/npx (and corepack, if present): the server never runs them, and
+#   npm's bundled dependencies are the image's main source of CVEs.
+# The SQLite file lives in /app/data; declared as a volume so data survives
+# rebuilds.
+RUN apt-get update \
+ && apt-get upgrade -y --no-install-recommends \
+ && rm -rf /var/lib/apt/lists/* \
+ && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+    /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
+ && mkdir -p /app/data && chown -R node:node /app
 VOLUME /app/data
 
 COPY --from=builder --chown=node:node /app/node_modules ./node_modules
