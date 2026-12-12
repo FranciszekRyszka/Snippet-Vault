@@ -19,8 +19,8 @@ updates:
       # Tailwind v4 migration.
       - dependency-name: "tailwind-merge"
         update-types: ["version-update:semver-major"]
-      # Node types must match the oldest runtime we run on (CI: Node 22);
-      # bump them by hand together with the runtime.
+      # Node types must match the oldest supported runtime (Node 22, the
+      # better-sqlite3 minimum for running without Docker); bump by hand.
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
 
