@@ -71,6 +71,11 @@ ships.
   filesystem, `tmpfs` for its scratch paths, all Linux capabilities dropped
   and `no-new-privileges`. The `node:24-slim` base image is pinned by digest,
   and Dependabot now tracks it so security patches still arrive.
+- **Desktop: no `'unsafe-inline'` for scripts in the CSP.** Tauri adds a hash
+  for each inline script in the bundled pages at build time, so `script-src
+  'self'` still runs the app's own bootstrap scripts while any injected inline
+  script is blocked. (`style-src` keeps `'unsafe-inline'` for React `style`
+  attributes.)
 - **CI: third-party actions pinned to commit SHAs** in every workflow
   (`pnpm/action-setup`, `dtolnay/rust-toolchain`), so a moved tag can't change
   what runs in CI or the release build.
