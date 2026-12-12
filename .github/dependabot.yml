@@ -15,8 +15,11 @@ updates:
       npm-minor-patch:
         update-types: ["minor", "patch"]
     ignore:
-      # tailwind-merge 3 supports only Tailwind CSS v4; move together with a
-      # Tailwind v4 migration.
+      # Tailwind CSS 4 is a migration (PostCSS plugin, CSS-based config,
+      # rewritten directives), not a bump; tailwind-merge 3 supports only
+      # Tailwind v4. Move both by hand, together.
+      - dependency-name: "tailwindcss"
+        update-types: ["version-update:semver-major"]
       - dependency-name: "tailwind-merge"
         update-types: ["version-update:semver-major"]
       # Node types must match the oldest supported runtime (Node 22, the
