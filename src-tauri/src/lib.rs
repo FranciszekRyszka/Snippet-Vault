@@ -889,7 +889,29 @@ fn sync_http_client() -> Result<tauri_plugin_http::reqwest::Client, String> {
 /// diagnosis (DNS → TCP → HTTP error chain) appended so failures such as a
 /// macOS Local Network denial or a TLS problem are actionable.
 async fn network_failure(message: &str, url: &str) -> String {
-    format!("{message} ({})", diagnose_connection(url.to_string()).await)
+    let diagnosis = diagnose_connection(url.to_string()).await;
+    match local_network_hint(&diagnosis, cfg!(target_os = "macos")) {
+        Some(hint) => format!("{message} {hint} ({diagnosis})"),
+        None => format!("{message} ({diagnosis})"),
+    }
+}
+
+/// What to do when macOS's Local Network privacy control blocks the app.
+///
+/// On macOS the denial surfaces as `No route to host (os error 65)` at the TCP
+/// step, even though other apps on the same Mac reach the server. The app is
+/// identified by its code signature, so after an update the system can keep a
+/// stale grant: the toggle looks on but no longer applies to this build.
+fn local_network_hint(diagnosis: &str, is_macos: bool) -> Option<&'static str> {
+    if is_macos && diagnosis.contains("os error 65") {
+        Some(
+            "macOS is blocking SnipVault from your local network. Open System Settings → \
+             Privacy & Security → Local Network, switch SnipVault off and on again, then \
+             restart SnipVault and retry.",
+        )
+    } else {
+        None
+    }
 }
 
 /// Map a non-success status from the sync server to a user-facing error.
@@ -1484,4 +1506,24 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
+}
+
+#[cfg(test)]
+mod local_network_hint_tests {
+    use super::local_network_hint;
+
+    const BLOCKED: &str = "TCP 192.168.1.20:443: No route to host (os error 65) · HTTP: error sending request";
+
+    #[test]
+    fn hints_on_macos_local_network_denial() {
+        let hint = local_network_hint(BLOCKED, true).expect("hint expected");
+        assert!(hint.contains("Local Network"));
+    }
+
+    #[test]
+    fn no_hint_elsewhere_or_for_other_errors() {
+        assert_eq!(local_network_hint(BLOCKED, false), None);
+        assert_eq!(local_network_hint("TCP 10.0.0.2:3000: Connection refused (os error 61)", true), None);
+        assert_eq!(local_network_hint("DNS vault.lan: failed to lookup address", true), None);
+    }
 }
