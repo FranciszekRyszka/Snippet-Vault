@@ -111,8 +111,9 @@ token. The `snipvault-data` volume keeps your library across image updates.
 
 ## Option 2 — Bare Node + systemd
 
-If you'd rather not use Docker. Requires Node.js 20+ and pnpm, plus a C++
-toolchain (`build-essential python3`) for the native SQLite module.
+If you'd rather not use Docker. Requires Node.js 22+ (CI and the Docker image
+use Node 26) and pnpm, plus a C++ toolchain (`build-essential python3`) for the
+native SQLite module.
 
 ```bash
 git clone https://github.com/FranciszekRyszka/Snippet-Vault.git

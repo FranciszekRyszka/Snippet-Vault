@@ -89,6 +89,9 @@ ships.
 - Dependency updates: Rust `dirs` 5 → 6.
 - Desktop: date handling moved from the unmaintained `chrono` crate to `jiff`
   (already used by Tauri); stored timestamps are unchanged.
+- CI, security audit and release builds run on Node 26 LTS (was Node 22),
+  matching the sync server's Docker image. Running the server without Docker
+  still needs Node 22+ (the docs said 20+, below `better-sqlite3`'s minimum).
 
 ### Fixed
 - **macOS: sync to a LAN server failing with "No route to host (os error 65)"**
