@@ -428,6 +428,8 @@ export async function importLibrary(records: SyncRecord[]): Promise<number> {
 export type InitStatus = {
   initialized: boolean;
   db_path: string | null;
+  // Why the configured library couldn't be opened (e.g. encrypted, key missing).
+  open_error?: string | null;
 };
 
 // Whether first-run database setup is needed. In the browser there is nothing
@@ -489,6 +491,17 @@ export async function restoreFromBackupWithDialog(): Promise<boolean> {
 // Open the managed backups folder in the OS file manager.
 export async function openBackupsDir(): Promise<void> {
   await invoke("open_backups_dir");
+}
+
+// At-rest encryption of the local library (SQLCipher). The key is generated and
+// kept by Rust in the OS keyring; the webview only sees whether it's on.
+export async function getDbEncryption(): Promise<{ encrypted: boolean }> {
+  return invoke<{ encrypted: boolean }>("get_db_encryption");
+}
+
+// Encrypt (true) or decrypt (false) the open library in place.
+export async function setDbEncryption(enabled: boolean): Promise<void> {
+  await invoke("set_db_encryption", { enabled });
 }
 
 // macOS only: open System Settings → Privacy & Security → Local Network, where

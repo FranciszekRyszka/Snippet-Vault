@@ -12,6 +12,9 @@ use tauri::State;
 /// completes first-run setup (create new / choose existing).
 struct AppState {
     db: Option<Database>,
+    /// Why the configured database couldn't be opened at startup (e.g. it's
+    /// encrypted and its key is missing), shown in first-run setup.
+    open_error: Option<String>,
 }
 
 /// A configured sync server. When present, the app works against this server
@@ -126,6 +129,7 @@ fn resolved_quick_shortcut(cfg: &AppConfig) -> String {
 struct InitStatus {
     initialized: bool,
     db_path: Option<String>,
+    open_error: Option<String>,
 }
 
 fn app_dir() -> PathBuf {
@@ -166,7 +170,7 @@ fn save_config(cfg: &AppConfig) -> Result<(), String> {
 
 /// Open a database at `path`, store it in state, and remember the path in config.
 fn set_active_db(state: &State<Mutex<AppState>>, path: &Path) -> Result<String, String> {
-    let db = Database::open(path).map_err(|e| e.to_string())?;
+    let db = open_database(path)?;
     // Carry the configured device name onto the freshly opened db so writes made
     // this session are stamped (matches what the startup path does).
     db.set_device(&load_config().device_name);
@@ -174,6 +178,7 @@ fn set_active_db(state: &State<Mutex<AppState>>, path: &Path) -> Result<String, 
     {
         let mut s = state.lock().map_err(|e| e.to_string())?;
         s.db = Some(db);
+        s.open_error = None;
     }
     // Preserve any other config (e.g. a saved sync server) by editing the
     // loaded config rather than overwriting it with a db_path-only value.
@@ -191,6 +196,7 @@ fn get_init_status(state: State<Mutex<AppState>>) -> Result<InitStatus, String> 
     Ok(InitStatus {
         initialized: s.db.is_some(),
         db_path: s.db.as_ref().map(|d| d.path().to_string_lossy().into_owned()),
+        open_error: s.open_error.clone(),
     })
 }
 
@@ -535,7 +541,21 @@ fn restore_database_from(state: &State<Mutex<AppState>>, src: &Path) -> Result<(
     if same_file {
         return Err("That's the current database, not a backup.".to_string());
     }
-    db.restore_from(src).map_err(|e| e.to_string())
+    let src_key = backup_key_for(src)?;
+    db.restore_from(src, src_key.as_deref()).map_err(|e| e.to_string())
+}
+
+/// The key needed to read the database file at `path`: `None` for a plain
+/// file, this device's database key for an encrypted one.
+fn backup_key_for(path: &Path) -> Result<Option<String>, String> {
+    if !db::is_encrypted_file(path) {
+        return Ok(None);
+    }
+    read_db_key().map(Some).ok_or_else(|| {
+        "That file is encrypted, and its key isn't in this device's keychain. Encrypted \
+         libraries and backups can only be opened on the device that encrypted them."
+            .to_string()
+    })
 }
 
 /// Let the user pick a backup file, confirm the replacement in a native dialog,
@@ -560,7 +580,8 @@ async fn restore_from_backup_with_dialog(
     if !src.exists() {
         return Err(format!("File does not exist: {}", src.display()));
     }
-    if !db::looks_like_snipvault_db(&src) {
+    let src_key = backup_key_for(&src)?;
+    if !db::looks_like_snipvault_db_with_key(&src, src_key.as_deref()) {
         return Err(
             "That file doesn't look like a SnipVault database — restore cancelled.".to_string(),
         );
@@ -606,6 +627,169 @@ fn open_backups_dir() -> Result<(), String> {
         .spawn()
         .map(|_| ())
         .map_err(|e| e.to_string())
+}
+
+// ---- Database encryption at rest ------------------------------------------
+//
+// Optional SQLCipher encryption of the local library. The key is 32 random
+// bytes kept in the OS keyring (never in config.json or the webview), so the
+// user never types a password: the file, its backups and any copy of them are
+// unreadable without this device's keyring. Turning encryption off keeps the
+// key, so encrypted backups made earlier can still be restored.
+const DB_KEY_ACCOUNT: &str = "db-key";
+
+fn db_key_entry() -> Option<keyring::Entry> {
+    keyring::Entry::new(KEYRING_SERVICE, DB_KEY_ACCOUNT).ok()
+}
+
+fn read_db_key() -> Option<String> {
+    db_key_entry()
+        .and_then(|e| e.get_password().ok())
+        .filter(|k| db::is_valid_key(k))
+}
+
+/// This device's database key, creating and storing one on first use. Fails
+/// when no OS keyring is available: there is no fallback, since a key stored
+/// next to the database would protect nothing.
+fn get_or_create_db_key() -> Result<String, String> {
+    if let Some(key) = read_db_key() {
+        return Ok(key);
+    }
+    let mut bytes = [0u8; 32];
+    getrandom::fill(&mut bytes).map_err(|e| e.to_string())?;
+    let key: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
+    let stored = db_key_entry()
+        .map(|e| e.set_password(&key).is_ok())
+        .unwrap_or(false);
+    // Read it back: only a key that is really retrievable may encrypt the file.
+    if !stored || read_db_key().as_deref() != Some(key.as_str()) {
+        return Err(
+            "Couldn't store the encryption key in the system keychain, so the library \
+             was left unencrypted."
+                .to_string(),
+        );
+    }
+    Ok(key)
+}
+
+/// Open the database at `path`, unlocking it with this device's key when the
+/// file is encrypted.
+fn open_database(path: &Path) -> Result<Database, String> {
+    if db::is_encrypted_file(path) {
+        let key = read_db_key().ok_or_else(|| {
+            format!(
+                "{} is encrypted, but its key isn't in this device's keychain. Open it on \
+                 the device that encrypted it, or choose another library.",
+                path.display()
+            )
+        })?;
+        Database::open_with_key(path, Some(&key)).map_err(|e| e.to_string())
+    } else {
+        Database::open(path).map_err(|e| e.to_string())
+    }
+}
+
+#[derive(Serialize)]
+struct DbEncryption {
+    encrypted: bool,
+}
+
+#[tauri::command]
+fn get_db_encryption(state: State<Mutex<AppState>>) -> Result<DbEncryption, String> {
+    let s = state.lock().map_err(|e| e.to_string())?;
+    let db = s.db.as_ref().ok_or("Database not initialized")?;
+    Ok(DbEncryption {
+        encrypted: db.is_encrypted(),
+    })
+}
+
+/// Encrypt or decrypt the open library in place.
+#[tauri::command]
+fn set_db_encryption(state: State<Mutex<AppState>>, enabled: bool) -> Result<(), String> {
+    let mut s = state.lock().map_err(|e| e.to_string())?;
+    let db = s.db.take().ok_or("Database not initialized")?;
+    if db.is_encrypted() == enabled {
+        s.db = Some(db);
+        return Ok(());
+    }
+    let new_key = if enabled {
+        match get_or_create_db_key() {
+            Ok(k) => Some(k),
+            Err(e) => {
+                s.db = Some(db);
+                return Err(e);
+            }
+        }
+    } else {
+        None
+    };
+    let device = load_config().device_name;
+    let (db, result) = convert_database(db, new_key.as_deref());
+    if let Some(db) = &db {
+        db.set_device(&device);
+    }
+    s.db = db;
+    result
+}
+
+/// Re-encrypt the library file with `new_key` (`None` = plain). The data is
+/// copied into a temporary file with the new encryption and checked, then
+/// swapped in for the original. Returns the database now in use: the converted
+/// one on success, the reopened original on failure (`None` only if even that
+/// can't be opened; the original file is still put back).
+fn convert_database(db: Database, new_key: Option<&str>) -> (Option<Database>, Result<(), String>) {
+    let path = db.path().to_path_buf();
+    let old_key = db.key().map(str::to_string);
+    let tmp = db::sibling_temp_path(&path, "encrypt");
+    let previous = db::sibling_temp_path(&path, "previous");
+    db::remove_db_files(&tmp);
+    db::remove_db_files(&previous);
+
+    let copied = db
+        .export_to(&tmp, new_key)
+        .map_err(|e| e.to_string())
+        .and_then(|()| {
+            let fresh = Database::open_with_key(&tmp, new_key).map_err(|e| e.to_string())?;
+            let (copy, original) = (
+                fresh.count_all().map_err(|e| e.to_string())?,
+                db.count_all().map_err(|e| e.to_string())?,
+            );
+            if copy != original {
+                return Err("the converted copy doesn't match the library".to_string());
+            }
+            Ok(())
+        });
+    if let Err(e) = copied {
+        db::remove_db_files(&tmp);
+        return (Some(db), Err(format!("Couldn't convert the library: {e}")));
+    }
+
+    // Close the live connection so the file can be replaced (SQLite folds the
+    // WAL back into the file on close).
+    drop(db);
+    let reopen = || Database::open_with_key(&path, old_key.as_deref()).ok();
+
+    if let Err(e) = std::fs::rename(&path, &previous) {
+        db::remove_db_files(&tmp);
+        return (reopen(), Err(format!("Couldn't replace the library file: {e}")));
+    }
+    if let Err(e) = std::fs::rename(&tmp, &path) {
+        let _ = std::fs::rename(&previous, &path);
+        db::remove_db_files(&tmp);
+        return (reopen(), Err(format!("Couldn't replace the library file: {e}")));
+    }
+    match Database::open_with_key(&path, new_key) {
+        Ok(db) => {
+            // The old copy (plain, when encrypting) is no longer needed.
+            db::remove_db_files(&previous);
+            (Some(db), Ok(()))
+        }
+        Err(e) => {
+            db::remove_db_files(&path);
+            let _ = std::fs::rename(&previous, &path);
+            (reopen(), Err(format!("Couldn't open the converted library: {e}")))
+        }
+    }
 }
 
 /// The System Settings pane for Local Network privacy (macOS 15+). Fixed here,
@@ -1353,7 +1537,7 @@ fn show_main_window(app: &tauri::AppHandle) {
 pub fn run() {
     // Decide which database (if any) to open on startup.
     let cfg = load_config();
-    let mut app_state = AppState { db: None };
+    let mut app_state = AppState { db: None, open_error: None };
 
     let startup_path = match &cfg.db_path {
         Some(p) => Some(PathBuf::from(p)),
@@ -1368,7 +1552,11 @@ pub fn run() {
 
     if let Some(path) = startup_path {
         if path.exists() {
-            if let Ok(db) = Database::open(&path) {
+            let opened = open_database(&path);
+            if let Err(e) = &opened {
+                app_state.open_error = Some(e.clone());
+            }
+            if let Ok(db) = opened {
                 // Name this device so local writes are stamped (for the sync
                 // "last edited on…" hint). Empty name → rows keep "" (unknown).
                 db.set_device(&cfg.device_name);
@@ -1519,6 +1707,8 @@ pub fn run() {
             ai_request,
             restore_from_backup_with_dialog,
             open_backups_dir,
+            get_db_encryption,
+            set_db_encryption,
             open_local_network_settings,
             get_sync_server,
             set_sync_server,
@@ -1552,3 +1742,65 @@ mod local_network_hint_tests {
         assert_eq!(local_network_hint("DNS vault.lan: failed to lookup address", true), None);
     }
 }
+
+#[cfg(test)]
+mod convert_database_tests {
+    use super::*;
+
+    const KEY: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+
+    fn temp_db_path() -> PathBuf {
+        let n = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        std::env::temp_dir().join(format!("snipvault_convert_{}_{n}.db", std::process::id()))
+    }
+
+    fn add(db: &Database, title: &str) {
+        let input: db::CreateSnippetInput = serde_json::from_value(serde_json::json!({
+            "title": title, "code": "body", "language": "text"
+        }))
+        .unwrap();
+        db.create_snippet(input).unwrap();
+    }
+
+    fn leftovers(path: &Path) -> Vec<PathBuf> {
+        ["encrypt", "previous"]
+            .iter()
+            .map(|t| db::sibling_temp_path(path, t))
+            .filter(|p| p.exists())
+            .collect()
+    }
+
+    #[test]
+    fn encrypts_and_decrypts_in_place_keeping_every_row() {
+        let path = temp_db_path();
+        let db = Database::open(&path).unwrap();
+        add(&db, "one");
+        add(&db, "two");
+        let before = db.count_all().unwrap();
+
+        let (db, result) = convert_database(db, Some(KEY));
+        result.unwrap();
+        let db = db.unwrap();
+        assert!(db.is_encrypted());
+        assert!(db::is_encrypted_file(&path));
+        assert_eq!(db.count_all().unwrap(), before);
+        assert!(leftovers(&path).is_empty(), "temp files left: {:?}", leftovers(&path));
+        // Still usable after the swap.
+        add(&db, "three");
+
+        let (db, result) = convert_database(db, None);
+        result.unwrap();
+        let db = db.unwrap();
+        assert!(!db.is_encrypted());
+        assert!(!db::is_encrypted_file(&path));
+        assert_eq!(db.count_all().unwrap(), before + 1);
+        assert!(leftovers(&path).is_empty());
+
+        drop(db);
+        db::remove_db_files(&path);
+    }
+}
+

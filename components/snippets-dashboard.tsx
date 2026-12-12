@@ -77,6 +77,8 @@ export function SnippetsDashboard() {
 
   // Database readiness (desktop first-run setup). `null` = still checking.
   const [dbReady, setDbReady] = useState<boolean | null>(null);
+  // Why the configured library couldn't be opened, shown in first-run setup.
+  const [dbOpenError, setDbOpenError] = useState<string | null>(null);
   const [showSettings, setShowSettings] = useState(false);
   const [showTrash, setShowTrash] = useState(false);
   const [showInsights, setShowInsights] = useState(false);
@@ -304,6 +306,7 @@ export function SnippetsDashboard() {
   const refreshReady = useCallback(async () => {
     try {
       const status = await getInitStatus();
+      setDbOpenError(status.open_error ?? null);
       setDbReady(status.initialized);
     } catch {
       setDbReady(false);
@@ -1884,7 +1887,10 @@ export function SnippetsDashboard() {
       )}
 
       {dbReady === false && (
-        <DbSetupDialog onComplete={() => setDbReady(true)} />
+        <DbSetupDialog
+          initialError={dbOpenError}
+          onComplete={() => setDbReady(true)}
+        />
       )}
 
       {showSettings && (

@@ -21,15 +21,18 @@ import { LocalNetworkButton } from "./local-network-button";
 type DbSetupDialogProps = {
   // Called once a database has been created or selected.
   onComplete: () => void;
+  // Why the previously used library couldn't be opened, if that's why setup
+  // is showing (e.g. it's encrypted and this device has no key for it).
+  initialError?: string | null;
 };
 
 // First-run modal shown (desktop only) when no database has been configured.
 // Lets the user create a brand-new database or point to an existing snippets.db.
-export function DbSetupDialog({ onComplete }: DbSetupDialogProps) {
+export function DbSetupDialog({ onComplete, initialError }: DbSetupDialogProps) {
   const [busy, setBusy] = useState<
     "new" | "existing" | "default" | "remote" | null
   >(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(initialError ?? null);
 
   // Sync-server option: revealed inline when the user picks "Connect to a
   // sync server" so a fresh install can create a local library and pull the

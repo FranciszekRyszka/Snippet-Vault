@@ -34,6 +34,8 @@ const COMMANDS: &[&str] = &[
     "ai_request",
     "restore_from_backup_with_dialog",
     "open_backups_dir",
+    "get_db_encryption",
+    "set_db_encryption",
     "open_local_network_settings",
     "get_sync_server",
     "set_sync_server",

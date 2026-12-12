@@ -561,6 +561,12 @@
           "markdownDescription": "Enables the get_database_path command without any pre-configured scope."
         },
         {
+          "description": "Enables the get_db_encryption command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-get-db-encryption",
+          "markdownDescription": "Enables the get_db_encryption command without any pre-configured scope."
+        },
+        {
           "description": "Enables the get_deleted command without any pre-configured scope.",
           "type": "string",
           "const": "allow-get-deleted",
@@ -667,6 +673,12 @@
           "type": "string",
           "const": "allow-set-backup-settings",
           "markdownDescription": "Enables the set_backup_settings command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the set_db_encryption command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-set-db-encryption",
+          "markdownDescription": "Enables the set_db_encryption command without any pre-configured scope."
         },
         {
           "description": "Enables the set_device_name command without any pre-configured scope.",
@@ -795,6 +807,12 @@
           "markdownDescription": "Denies the get_database_path command without any pre-configured scope."
         },
         {
+          "description": "Denies the get_db_encryption command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-get-db-encryption",
+          "markdownDescription": "Denies the get_db_encryption command without any pre-configured scope."
+        },
+        {
           "description": "Denies the get_deleted command without any pre-configured scope.",
           "type": "string",
           "const": "deny-get-deleted",
@@ -901,6 +919,12 @@
           "type": "string",
           "const": "deny-set-backup-settings",
           "markdownDescription": "Denies the set_backup_settings command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the set_db_encryption command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-set-db-encryption",
+          "markdownDescription": "Denies the set_db_encryption command without any pre-configured scope."
         },
         {
           "description": "Denies the set_device_name command without any pre-configured scope.",
