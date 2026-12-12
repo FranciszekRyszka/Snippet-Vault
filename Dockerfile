@@ -5,7 +5,8 @@
 # SNIPVAULT_TOKEN to require a bearer token on every /api request.
 
 # ---- Build stage: install deps (incl. native better-sqlite3) and build -------
-FROM node:24-slim AS builder
+# Base image pinned by digest (Dependabot bumps it); tag kept for readability.
+FROM node:24-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 AS builder
 WORKDIR /app
 
 # Toolchain needed to compile the better-sqlite3 native addon.
@@ -30,7 +31,7 @@ RUN pnpm build
 RUN pnpm prune --prod
 
 # ---- Runtime stage: minimal image that runs `next start` ---------------------
-FROM node:24-slim AS runner
+FROM node:24-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 AS runner
 WORKDIR /app
 
 ENV NODE_ENV=production

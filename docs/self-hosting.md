@@ -338,6 +338,12 @@ Your external backup tool can then simply watch `./backups/`.
   throttled, so others' failed attempts can't lock you out. Failures are counted
   per client only behind a reverse proxy with `SNIPVAULT_TRUST_PROXY=1`;
   otherwise they share one bucket.
+- **The container is locked down.** The provided compose files run it with a
+  read-only root filesystem (it writes only to the `snipvault-data` volume and
+  two small in-memory `tmpfs` mounts), no Linux capabilities, and
+  `no-new-privileges`. The image runs as the unprivileged `node` user. If you
+  write your own compose file or `docker run` command, copy the `read_only`,
+  `tmpfs`, `cap_drop` and `security_opt` lines.
 - **Writes must be JSON.** State-changing requests with any other body type get
   `415`, which also stops cross-site form submissions.
 - Traffic is **plain HTTP** unless you front it with TLS. On a trusted home LAN

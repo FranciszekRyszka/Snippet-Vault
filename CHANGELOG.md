@@ -66,6 +66,11 @@ ships.
   those packages, and the two `quick-xml` advisories ignored in `cargo audit`
   no longer apply. CI now audits all npm dependencies (dev tooling included)
   and fails on any Rust or npm vulnerability.
+- **Sync server container hardened.** `docker-compose.yml` and the compose
+  file `install.sh` generates now run the server with a read-only root
+  filesystem, `tmpfs` for its scratch paths, all Linux capabilities dropped
+  and `no-new-privileges`. The `node:24-slim` base image is pinned by digest,
+  and Dependabot now tracks it so security patches still arrive.
 - **CI: third-party actions pinned to commit SHAs** in every workflow
   (`pnpm/action-setup`, `dtolnay/rust-toolchain`), so a moved tag can't change
   what runs in CI or the release build.

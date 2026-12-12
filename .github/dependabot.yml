@@ -35,3 +35,10 @@ updates:
     groups:
       actions:
         patterns: ["*"]
+
+  # Keeps the digest-pinned node base image in the Dockerfile current.
+  - package-ecosystem: "docker"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
