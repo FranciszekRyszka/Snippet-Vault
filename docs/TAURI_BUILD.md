@@ -27,6 +27,20 @@ SnipVault is a code snippets library that can run as both a web app and a native
    **Windows:**
    - Install [Microsoft Visual Studio C++ Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/)
    - Install [WebView2](https://developer.microsoft.com/en-us/microsoft-edge/webview2/)
+   - Install [Strawberry Perl](https://strawberryperl.com/) (`winget install StrawberryPerl.StrawberryPerl`).
+     The app's SQLite is SQLCipher (optional database encryption), and on Windows
+     its OpenSSL is compiled from source, which needs a native Windows Perl. If
+     another `perl` (for example Git Bash's) comes first in `PATH`, point the
+     build at Strawberry's:
+     ```powershell
+     $env:OPENSSL_SRC_PERL = "C:\Strawberry\perl\bin\perl.exe"
+     ```
+     NASM is optional; Strawberry Perl ships one, and with it on `PATH` OpenSSL
+     uses its faster assembly code. The first build takes about 10 minutes longer;
+     later builds reuse it.
+
+   macOS and Linux need nothing extra: SQLCipher uses CommonCrypto on macOS and
+   the build compiles OpenSSL on Linux.
 
 ## Installation
 

@@ -20,13 +20,105 @@ fn escape_like(s: &str) -> String {
     s.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_")
 }
 
+// ---- Encryption at rest (SQLCipher) -----------------------------------------
+//
+// A library can be encrypted with a 256-bit key that lives in the OS keyring
+// (see lib.rs). The key is used as a SQLCipher *raw* key (64 hex chars), so no
+// passphrase derivation runs on open. Unencrypted files keep working as plain
+// SQLite.
+
+/// A raw SQLCipher key: exactly 64 hex characters (32 bytes). Anything else is
+/// rejected before it reaches SQL.
+pub fn is_valid_key(key: &str) -> bool {
+    key.len() == 64 && key.bytes().all(|b| b.is_ascii_hexdigit())
+}
+
+/// The SQLCipher form of a raw key, `x'<hex>'`, as used by `PRAGMA key` and
+/// `ATTACH … KEY`.
+fn raw_key_literal(key: &str) -> String {
+    format!("x'{key}'")
+}
+
+/// Unlock `conn` with `key`. Must run before anything else touches the file.
+fn apply_key(conn: &Connection, key: &str) -> Result<()> {
+    if !is_valid_key(key) {
+        return Err(rusqlite::Error::InvalidParameterName(
+            "invalid database key".to_string(),
+        ));
+    }
+    // Safe to inline: the key was just checked to be hex only.
+    conn.execute_batch(&format!("PRAGMA key = \"{}\";", raw_key_literal(key)))
+}
+
+/// Whether the file at `path` is encrypted. A plain SQLite file starts with the
+/// 16-byte header "SQLite format 3\0"; a SQLCipher file starts with a random
+/// salt. A missing or short (e.g. new, empty) file counts as not encrypted.
+pub fn is_encrypted_file(path: &Path) -> bool {
+    use std::io::Read;
+    let Ok(mut f) = std::fs::File::open(path) else {
+        return false;
+    };
+    let mut header = [0u8; 16];
+    match f.read_exact(&mut header) {
+        Ok(()) => &header != b"SQLite format 3\0",
+        Err(_) => false,
+    }
+}
+
+/// Open `path` with an optional key and prove the key works: SQLCipher only
+/// reports a wrong key (`file is not a database`) on the first real read.
+fn open_connection(path: &Path, flags: Option<rusqlite::OpenFlags>, key: Option<&str>) -> Result<Connection> {
+    let conn = match flags {
+        Some(f) => Connection::open_with_flags(path, f)?,
+        None => Connection::open(path)?,
+    };
+    if let Some(k) = key {
+        apply_key(&conn, k)?;
+    }
+    conn.query_row("SELECT count(*) FROM sqlite_master", [], |_| Ok(()))?;
+    Ok(conn)
+}
+
+/// Copy the whole database `src` (opened with `src_key`) into a new file `dest`,
+/// encrypted with `dest_key` or plain when `None`, using `sqlcipher_export`.
+/// This is the only way to change a file's encryption: SQLite's backup API
+/// can't copy between an encrypted and a plain database. `dest` must not exist.
+pub fn export_database(src: &Path, src_key: Option<&str>, dest: &Path, dest_key: Option<&str>) -> Result<()> {
+    let conn = open_connection(src, None, src_key)?;
+    export_from(&conn, dest, dest_key)
+}
+
+fn export_from(conn: &Connection, dest: &Path, dest_key: Option<&str>) -> Result<()> {
+    let key_literal = match dest_key {
+        Some(k) if is_valid_key(k) => raw_key_literal(k),
+        Some(_) => {
+            return Err(rusqlite::Error::InvalidParameterName(
+                "invalid database key".to_string(),
+            ))
+        }
+        None => String::new(), // empty KEY = plain SQLite
+    };
+    let dest_str = dest.to_string_lossy().into_owned();
+    conn.execute("ATTACH DATABASE ?1 AS snipvault_export KEY ?2", params![dest_str, key_literal])?;
+    let exported = conn.query_row("SELECT sqlcipher_export('snipvault_export')", [], |_| Ok(()));
+    let detached = conn.execute_batch("DETACH DATABASE snipvault_export");
+    exported?;
+    detached
+}
+
 /// Whether the file at `path` looks like a SnipVault database: it opens as
 /// SQLite and has a `snippets` table carrying the key columns we rely on. Used
 /// to guard "restore from backup" so we never overwrite the live library with an
 /// unrelated or corrupt file. Opens read-only and never mutates anything.
+#[cfg(test)]
 pub fn looks_like_snipvault_db(path: &Path) -> bool {
+    looks_like_snipvault_db_with_key(path, None)
+}
+
+/// [`looks_like_snipvault_db`] for a file that may be encrypted with `key`.
+pub fn looks_like_snipvault_db_with_key(path: &Path, key: Option<&str>) -> bool {
     use rusqlite::OpenFlags;
-    let Ok(conn) = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY) else {
+    let Ok(conn) = open_connection(path, Some(OpenFlags::SQLITE_OPEN_READ_ONLY), key) else {
         return false;
     };
     let has_table = conn
@@ -260,9 +352,31 @@ fn fts_match_query(s: &str) -> Option<String> {
     }
 }
 
+/// A temporary file next to `path` (same folder, so a rename stays on one
+/// volume), e.g. `snippets.db.encrypt-tmp`.
+pub fn sibling_temp_path(path: &Path, tag: &str) -> PathBuf {
+    let mut name = path.file_name().map(|n| n.to_os_string()).unwrap_or_default();
+    name.push(format!(".{tag}-tmp"));
+    path.with_file_name(name)
+}
+
+/// Delete a database file and its WAL / shared-memory side files, ignoring
+/// files that don't exist.
+pub fn remove_db_files(path: &Path) {
+    let _ = std::fs::remove_file(path);
+    for suffix in ["-wal", "-shm", "-journal"] {
+        let mut name = path.file_name().map(|n| n.to_os_string()).unwrap_or_default();
+        name.push(suffix);
+        let _ = std::fs::remove_file(path.with_file_name(name));
+    }
+}
+
 pub struct Database {
     conn: Mutex<Connection>,
     path: PathBuf,
+    /// The SQLCipher key this file is encrypted with, or `None` for plain
+    /// SQLite. Backups are written with the same key.
+    key: Option<String>,
     /// This install's friendly name, stamped into `last_device` on local writes.
     /// Set from config after open (empty until then → rows get "" = unknown).
     device: Mutex<String>,
@@ -314,12 +428,18 @@ fn init_fts(conn: &Connection) -> Result<()> {
 impl Database {
     /// Open (or create) a SnipVault database at the given path.
     pub fn open(path: &Path) -> Result<Self> {
+        Self::open_with_key(path, None)
+    }
+
+    /// Open (or create) a database, unlocking it with `key` when it's encrypted.
+    /// A new file opened with a key is created encrypted.
+    pub fn open_with_key(path: &Path, key: Option<&str>) -> Result<Self> {
         // Ensure the parent directory exists
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent).ok();
         }
 
-        let conn = Connection::open(path)?;
+        let conn = open_connection(path, None, key)?;
 
         // Wait (rather than failing instantly) if another connection holds a
         // write lock — otherwise a transient SQLITE_BUSY during startup could
@@ -484,6 +604,7 @@ impl Database {
         Ok(Self {
             conn: Mutex::new(conn),
             path: path.to_path_buf(),
+            key: key.map(str::to_string),
             device: Mutex::new(String::new()),
             fts_enabled,
         })
@@ -508,10 +629,54 @@ impl Database {
 
     /// Write a consistent copy of the database to `dest` using SQLite's online
     /// backup API (safe even while the DB is in use and in WAL mode).
+    /// An encrypted library's backup is encrypted with the same key.
     pub fn backup_to(&self, dest: &Path) -> Result<()> {
         let conn = self.conn.lock().unwrap();
-        conn.backup(MAIN_DB, dest, None::<fn(rusqlite::backup::Progress)>)?;
+        match &self.key {
+            None => conn.backup(MAIN_DB, dest, None::<fn(rusqlite::backup::Progress)>)?,
+            Some(key) => {
+                // The destination has to be keyed before the backup writes to
+                // it, and an existing file there (the user chose to overwrite
+                // it) would be unreadable with this key, so start fresh.
+                if dest.exists() {
+                    std::fs::remove_file(dest)
+                        .map_err(|e| rusqlite::Error::ToSqlConversionFailure(Box::new(e)))?;
+                }
+                let mut dst = open_connection(dest, None, Some(key))?;
+                let backup = rusqlite::backup::Backup::new(&conn, &mut dst)?;
+                backup.run_to_completion(256, std::time::Duration::ZERO, None)?;
+            }
+        }
         Ok(())
+    }
+
+    /// Rows in the library (snippets including tombstones, plus revisions),
+    /// used to check a converted copy is complete.
+    pub fn count_all(&self) -> Result<i64> {
+        let conn = self.conn.lock().unwrap();
+        conn.query_row(
+            "SELECT (SELECT count(*) FROM snippets) + (SELECT count(*) FROM snippet_revisions)",
+            [],
+            |r| r.get(0),
+        )
+    }
+
+    /// Whether this library is encrypted.
+    pub fn is_encrypted(&self) -> bool {
+        self.key.is_some()
+    }
+
+    /// The key this library is encrypted with (`None` = plain), so a backup the
+    /// user restores can be checked and opened with it.
+    pub fn key(&self) -> Option<&str> {
+        self.key.as_deref()
+    }
+
+    /// Write a copy of this library to the new file `dest`, encrypted with
+    /// `dest_key` (or plain for `None`). Used to switch encryption on or off.
+    pub fn export_to(&self, dest: &Path, dest_key: Option<&str>) -> Result<()> {
+        let conn = self.conn.lock().unwrap();
+        export_from(&conn, dest, dest_key)
     }
 
     /// Replace this database's contents with those of the SQLite file at `src`,
@@ -519,14 +684,25 @@ impl Database {
     /// its pages are overwritten atomically, so open handles keep working and
     /// WAL is handled correctly. Validate `src` with `looks_like_snipvault_db`
     /// before calling this.
-    pub fn restore_from(&self, src: &Path) -> Result<()> {
-        let mut conn = self.conn.lock().unwrap();
-        conn.restore(
-            MAIN_DB,
-            src,
-            None::<fn(rusqlite::backup::Progress)>,
-        )?;
-        Ok(())
+    ///
+    /// `src_key` unlocks an encrypted backup. When the backup's encryption
+    /// differs from this library's (a plain backup into an encrypted library or
+    /// the reverse), it's first re-encrypted into a temporary file, because the
+    /// backup API only copies between files with the same encryption.
+    pub fn restore_from(&self, src: &Path, src_key: Option<&str>) -> Result<()> {
+        if src_key == self.key.as_deref() {
+            let src_conn = open_connection(src, Some(rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY), src_key)?;
+            let mut conn = self.conn.lock().unwrap();
+            let backup = rusqlite::backup::Backup::new(&src_conn, &mut conn)?;
+            backup.run_to_completion(256, std::time::Duration::ZERO, None)?;
+            return Ok(());
+        }
+        let tmp = sibling_temp_path(&self.path, "restore");
+        let _ = std::fs::remove_file(&tmp);
+        let result = export_database(src, src_key, &tmp, self.key.as_deref())
+            .and_then(|()| self.restore_from(&tmp, self.key.as_deref()));
+        remove_db_files(&tmp);
+        result
     }
 
     pub fn get_all_snippets(&self, search: Option<&str>, language: Option<&str>, tag: Option<&str>, search_mode: Option<&str>, sort: Option<&str>) -> Result<Vec<Snippet>> {
@@ -1773,7 +1949,7 @@ mod sqli_tests {
             target.get_all_snippets(None, None, None, None, None).unwrap().len(),
             0
         );
-        target.restore_from(&dest).unwrap();
+        target.restore_from(&dest, None).unwrap();
         let rows = target.get_all_snippets(None, None, None, None, None).unwrap();
         assert!(rows.iter().any(|s| s.title == "survivor"), "restore lost the row");
 
@@ -1940,5 +2116,166 @@ mod sqli_tests {
         assert_eq!(tags_of(b.id, &db), Vec::<String>::new());
         assert_eq!(db.rewrite_tag("py", Some("py")).unwrap(), 0);
         assert_eq!(db.rewrite_tag("nonexistent", Some("x")).unwrap(), 0);
+    }
+}
+
+#[cfg(test)]
+mod encryption_tests {
+    //! At-rest encryption (SQLCipher): keyed open, conversion both ways, and
+    //! backup / restore across encrypted and plain files.
+    use super::*;
+    use std::sync::atomic::{AtomicU32, Ordering};
+
+    const KEY: &str = "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
+    const OTHER_KEY: &str = "ffeeddccbbaa99887766554433221100ffeeddccbbaa99887766554433221100";
+
+    fn temp_path(tag: &str) -> PathBuf {
+        static N: AtomicU32 = AtomicU32::new(0);
+        let n = N.fetch_add(1, Ordering::Relaxed);
+        std::env::temp_dir().join(format!("snipvault_enc_{}_{tag}_{n}.db", std::process::id()))
+    }
+
+    fn input(title: &str) -> CreateSnippetInput {
+        serde_json::from_value(serde_json::json!({
+            "title": title,
+            "description": "",
+            "code": "secret body",
+            "language": "text",
+            "tags": ["t"],
+        }))
+        .unwrap()
+    }
+
+    fn titles(db: &Database) -> Vec<String> {
+        db.get_all_snippets(None, None, None, None, None)
+            .unwrap()
+            .into_iter()
+            .map(|s| s.title)
+            .collect()
+    }
+
+    #[test]
+    fn key_validation_rejects_anything_but_64_hex_chars() {
+        assert!(is_valid_key(KEY));
+        assert!(!is_valid_key(""));
+        assert!(!is_valid_key(&KEY[..63]));
+        assert!(!is_valid_key(&format!("{}g", &KEY[..63])));
+        assert!(!is_valid_key("'; DROP TABLE snippets; --"));
+    }
+
+    #[test]
+    fn encrypted_file_needs_the_right_key() {
+        let path = temp_path("keyed");
+        {
+            let db = Database::open_with_key(&path, Some(KEY)).unwrap();
+            db.create_snippet(input("hidden")).unwrap();
+            assert!(db.is_encrypted());
+        }
+        assert!(is_encrypted_file(&path));
+        // No plaintext on disk.
+        let bytes = std::fs::read(&path).unwrap();
+        assert!(!bytes.windows(11).any(|w| w == b"secret body"));
+
+        assert!(Database::open(&path).is_err(), "opens without a key");
+        assert!(Database::open_with_key(&path, Some(OTHER_KEY)).is_err(), "opens with a wrong key");
+        let db = Database::open_with_key(&path, Some(KEY)).unwrap();
+        assert_eq!(titles(&db), vec!["hidden"]);
+        assert!(looks_like_snipvault_db_with_key(&path, Some(KEY)));
+        assert!(!looks_like_snipvault_db(&path));
+        drop(db);
+        remove_db_files(&path);
+    }
+
+    #[test]
+    fn plain_files_still_open_without_a_key() {
+        let path = temp_path("plain");
+        {
+            let db = Database::open(&path).unwrap();
+            db.create_snippet(input("visible")).unwrap();
+            assert!(!db.is_encrypted());
+        }
+        assert!(!is_encrypted_file(&path));
+        assert!(!is_encrypted_file(&temp_path("missing")));
+        assert_eq!(titles(&Database::open(&path).unwrap()), vec!["visible"]);
+        remove_db_files(&path);
+    }
+
+    #[test]
+    fn export_converts_plain_to_encrypted_and_back() {
+        let plain = temp_path("src");
+        let db = Database::open(&plain).unwrap();
+        db.create_snippet(input("one")).unwrap();
+        db.create_snippet(input("two")).unwrap();
+
+        let enc = temp_path("enc");
+        db.export_to(&enc, Some(KEY)).unwrap();
+        assert!(is_encrypted_file(&enc));
+        let enc_db = Database::open_with_key(&enc, Some(KEY)).unwrap();
+        assert_eq!(enc_db.count_all().unwrap(), db.count_all().unwrap());
+
+        let back = temp_path("back");
+        enc_db.export_to(&back, None).unwrap();
+        assert!(!is_encrypted_file(&back));
+        let mut t = titles(&Database::open(&back).unwrap());
+        t.sort();
+        assert_eq!(t, vec!["one", "two"]);
+
+        drop((db, enc_db));
+        for p in [plain, enc, back] {
+            remove_db_files(&p);
+        }
+    }
+
+    #[test]
+    fn backups_of_an_encrypted_library_are_encrypted() {
+        let path = temp_path("live");
+        let db = Database::open_with_key(&path, Some(KEY)).unwrap();
+        db.create_snippet(input("kept")).unwrap();
+
+        let backup = temp_path("bk");
+        std::fs::write(&backup, b"an older file the user chose to overwrite").unwrap();
+        db.backup_to(&backup).unwrap();
+        assert!(is_encrypted_file(&backup));
+        assert!(looks_like_snipvault_db_with_key(&backup, Some(KEY)));
+        drop(db);
+        for p in [path, backup] {
+            remove_db_files(&p);
+        }
+    }
+
+    #[test]
+    fn restore_works_across_encryption() {
+        // A plain backup restored into an encrypted library…
+        let plain_bk = temp_path("plain_bk");
+        {
+            let db = Database::open(&plain_bk).unwrap();
+            db.create_snippet(input("from plain")).unwrap();
+        }
+        let live_path = temp_path("live_enc");
+        let live = Database::open_with_key(&live_path, Some(KEY)).unwrap();
+        live.create_snippet(input("replaced")).unwrap();
+        live.restore_from(&plain_bk, None).unwrap();
+        assert_eq!(titles(&live), vec!["from plain"]);
+        assert!(is_encrypted_file(&live_path), "library stays encrypted");
+
+        // …and an encrypted backup restored into a plain library.
+        let enc_bk = temp_path("enc_bk");
+        live.backup_to(&enc_bk).unwrap();
+        let plain_path = temp_path("live_plain");
+        let plain = Database::open(&plain_path).unwrap();
+        plain.restore_from(&enc_bk, Some(KEY)).unwrap();
+        assert_eq!(titles(&plain), vec!["from plain"]);
+        assert!(!is_encrypted_file(&plain_path), "library stays plain");
+
+        // Same encryption on both sides uses the backup API directly.
+        let live2_path = temp_path("live2");
+        let live2 = Database::open_with_key(&live2_path, Some(KEY)).unwrap();
+        live2.restore_from(&enc_bk, Some(KEY)).unwrap();
+        assert_eq!(titles(&live2), vec!["from plain"]);
+
+        drop((live, plain, live2));
+        for p in [plain_bk, live_path, enc_bk, plain_path, live2_path] {
+            remove_db_files(&p);
+        }
     }
 }

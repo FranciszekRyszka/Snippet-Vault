@@ -37,6 +37,8 @@
     "allow-ai-request",
     "allow-restore-from-backup-with-dialog",
     "allow-open-backups-dir",
+    "allow-get-db-encryption",
+    "allow-set-db-encryption",
     "allow-get-sync-server",
     "allow-set-sync-server",
     "allow-sync-now",

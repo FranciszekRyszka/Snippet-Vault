@@ -13,6 +13,16 @@ ships.
 
 ## [Unreleased]
 
+### Added
+- **Optional encryption of the local library** (Settings → Encryption). The
+  database file is encrypted with SQLCipher (AES-256) using a random key kept
+  in the system keychain, so there's no password to remember. Backups of an
+  encrypted library are encrypted too, and backups restore across encrypted and
+  plain libraries in both directions. An encrypted library and its backups open
+  only on the device that holds the key; sync and JSON export keep working as
+  a portable copy. Turning encryption off converts the file back to plain
+  SQLite. Backups made before encrypting stay unencrypted.
+
 ### Security
 - **Security policy** (`.github/SECURITY.md`): supported versions, how to
   report a vulnerability privately through GitHub, and what is in scope.
@@ -96,6 +106,9 @@ ships.
   still needs Node 22+ (the docs said 20+, below `better-sqlite3`'s minimum).
 - TypeScript 5.7 → 7.0 (the native compiler) for type checking; Next.js
   16.5 runs it during `next build`. No code changes were needed.
+- Desktop: SQLite now comes from SQLCipher 4.21 (SQLite 3.54.1), which reads
+  and writes plain databases exactly as before. Building on Windows needs
+  Strawberry Perl (see `docs/TAURI_BUILD.md`).
 
 ### Fixed
 - **macOS: sync to a LAN server failing with "No route to host (os error 65)"**

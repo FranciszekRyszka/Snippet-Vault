@@ -30,7 +30,12 @@ tauri-plugin-opener = "2"
 tauri-plugin-global-shortcut = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-rusqlite = { version = "0.44", features = ["bundled", "backup", "functions"] }
+# SQLite comes from the bundled SQLCipher amalgamation (per platform below), so
+# a library can optionally be encrypted at rest. Unencrypted files open as
+# plain SQLite, exactly as before.
+rusqlite = { version = "0.44", features = ["backup", "functions"] }
+# 32 random bytes for the database encryption key (stored in the OS keyring).
+getrandom = "0.3"
 dirs = "7"
 jiff = "1"
 uuid = { version = "1", features = ["v4"] }
@@ -40,12 +45,18 @@ uuid = { version = "1", features = ["v4"] }
 # Service). If the store is unavailable (e.g. a headless Linux box), the code
 # falls back to storing the token in config.json — see get/set_remote_config.
 [target.'cfg(target_os = "windows")'.dependencies]
+# Windows has no system crypto library SQLCipher can use, so OpenSSL is built
+# from source (needs Perl and NASM; see docs/TAURI_BUILD.md).
+rusqlite = { version = "0.44", features = ["bundled-sqlcipher-vendored-openssl"] }
 keyring = { version = "3", features = ["windows-native"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
+# SQLCipher uses Apple's CommonCrypto: no extra build tools.
+rusqlite = { version = "0.44", features = ["bundled-sqlcipher"] }
 keyring = { version = "3", features = ["apple-native"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
+rusqlite = { version = "0.44", features = ["bundled-sqlcipher-vendored-openssl"] }
 keyring = { version = "3", features = ["sync-secret-service"] }
 
 [profile.release]

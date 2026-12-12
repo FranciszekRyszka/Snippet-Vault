@@ -129,6 +129,19 @@ jobs:
         with:
           workspaces: './src-tauri -> target'
 
+      # The Windows build compiles OpenSSL for SQLCipher (database encryption),
+      # which needs a native Windows Perl: Git's MSYS perl can't run OpenSSL's
+      # Configure. NASM is optional (OpenSSL falls back to no-asm without it).
+      - name: Point the OpenSSL build at Strawberry Perl (Windows)
+        if: contains(matrix.platform, 'windows')
+        shell: pwsh
+        run: |
+          if (-not (Test-Path 'C:\Strawberry\perl\bin\perl.exe')) {
+            choco install strawberryperl -y --no-progress
+          }
+          "OPENSSL_SRC_PERL=C:\Strawberry\perl\bin\perl.exe" >> $env:GITHUB_ENV
+          if (Test-Path 'C:\Strawberry\c\bin\nasm.exe') { 'C:\Strawberry\c\bin' >> $env:GITHUB_PATH }
+
       - name: Install frontend dependencies
         run: pnpm install --frozen-lockfile
 

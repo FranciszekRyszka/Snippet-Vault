@@ -16,6 +16,8 @@ import {
   Unplug,
   Archive,
   RotateCcw,
+  Lock,
+  LockOpen,
   Palette,
   Keyboard,
   FileDown,
@@ -28,6 +30,8 @@ import {
   backupToFolder,
   restoreFromBackupWithDialog,
   openBackupsDir,
+  getDbEncryption,
+  setDbEncryption,
   getBackupSettings,
   setBackupSettings,
   getSyncServer,
@@ -111,8 +115,12 @@ export function SettingsDialog({
   const [deviceName, setDeviceNameState] = useState("");
   const [deviceSaved, setDeviceSaved] = useState(true);
   const [busy, setBusy] = useState<
-    "change" | "backup" | "folder-backup" | "restore" | null
+    "change" | "backup" | "folder-backup" | "restore" | "encryption" | null
   >(null);
+  // At-rest encryption of the local library; null until loaded. Changing it
+  // asks for a second click so it can't happen by accident.
+  const [encrypted, setEncrypted] = useState<boolean | null>(null);
+  const [confirmEncryption, setConfirmEncryption] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -150,6 +158,9 @@ export function SettingsDialog({
     // call them on the web, where they'd throw.
     if (!isTauri()) return;
     getDatabasePath().then(setDbPath).catch(() => setDbPath(null));
+    getDbEncryption()
+      .then((s) => setEncrypted(s.encrypted))
+      .catch(() => setEncrypted(null));
     getBackupsDir().then(setBackupsDir).catch(() => setBackupsDir(null));
     getBackupSettings()
       .then((s) => {
@@ -350,6 +361,9 @@ export function SettingsDialog({
         return;
       }
       setDbPath(newPath);
+      getDbEncryption()
+        .then((s) => setEncrypted(s.encrypted))
+        .catch(() => setEncrypted(null));
       setNotice("Database switched.");
       onDbChanged();
     } catch (err) {
@@ -474,6 +488,33 @@ export function SettingsDialog({
       setDeviceSaved(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  // Encrypt or decrypt the library in place (first click asks to confirm).
+  const handleEncryption = async () => {
+    if (encrypted === null) return;
+    if (!confirmEncryption) {
+      setConfirmEncryption(true);
+      return;
+    }
+    setConfirmEncryption(false);
+    setError(null);
+    setNotice(null);
+    setBusy("encryption");
+    try {
+      await setDbEncryption(!encrypted);
+      setEncrypted(!encrypted);
+      setNotice(
+        encrypted
+          ? "Encryption removed. The library is stored as plain SQLite again."
+          : "Library encrypted. New backups are encrypted too; backups made before this stay unencrypted, so delete them if they shouldn't be readable."
+      );
+      onDbChanged();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(null);
     }
   };
 
@@ -774,6 +815,53 @@ export function SettingsDialog({
               {dbPath ?? "Loading…"}
             </p>
           </div>
+
+          {encrypted !== null && (
+            <div>
+              <label className="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-foreground">
+                {encrypted ? (
+                  <Lock className="h-4 w-4" />
+                ) : (
+                  <LockOpen className="h-4 w-4" />
+                )}
+                Encryption{" "}
+                <span className="font-normal text-muted-foreground">
+                  {encrypted ? "(on)" : "(off)"}
+                </span>
+              </label>
+              <p className="mb-2 text-xs text-muted-foreground">
+                {encrypted
+                  ? "The library file and its backups are encrypted with a key kept in this device's keychain. They can only be opened on this device; sync and JSON export still work as usual."
+                  : "Encrypt the library file and its backups with a key kept in this device's keychain, so a copied file is unreadable elsewhere. No password to remember, but encrypted files open only on this device: keep sync or a JSON export as a portable copy."}
+              </p>
+              <button
+                type="button"
+                onClick={handleEncryption}
+                onBlur={() => setConfirmEncryption(false)}
+                disabled={busy !== null}
+                className={`flex w-full items-center justify-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium transition-colors disabled:opacity-50 ${
+                  confirmEncryption
+                    ? "border-destructive/50 bg-destructive/10 text-destructive hover:bg-destructive/20"
+                    : "border-border bg-background text-foreground hover:bg-accent"
+                }`}
+              >
+                {busy === "encryption" ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : encrypted ? (
+                  <LockOpen className="h-4 w-4" />
+                ) : (
+                  <Lock className="h-4 w-4" />
+                )}
+                {confirmEncryption
+                  ? encrypted
+                    ? "Click again to remove encryption"
+                    : "Click again to encrypt"
+                  : encrypted
+                    ? "Remove encryption…"
+                    : "Encrypt library…"}
+              </button>
+            </div>
+          )}
 
           <div className="flex flex-col gap-2 sm:flex-row">
             <button
