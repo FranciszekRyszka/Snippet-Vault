@@ -88,7 +88,7 @@ ships.
   and `quinn-udp` (receive-loop spin).
 
 ### Changed
-- Dependency updates: Rust `dirs` 5 → 6.
+- Dependency updates: Rust `dirs` 5 → 7.
 - Desktop: date handling moved from the unmaintained `chrono` crate to `jiff`
   (already used by Tauri); stored timestamps are unchanged.
 - CI, security audit and release builds run on Node 26 LTS (was Node 22),
@@ -101,11 +101,15 @@ ships.
 - **macOS: sync to a LAN server failing with "No route to host (os error 65)"**
   ([#29](https://github.com/FranciszekRyszka/Snippet-Vault/issues/29)). The
   cause is macOS's Local Network privacy control. The app was only ad-hoc
-  signed, so the permission silently stopped applying after an update. The
-  release workflow can now sign macOS builds with a stable (self-signed)
-  certificate so the permission survives updates; see
-  `docs/macos-signing.md`. Until then, the error message itself now explains
-  how to restore access.
+  signed, so the permission silently stopped applying after an update. macOS
+  builds are now signed with a stable (self-signed) certificate, so the
+  permission survives updates; see `docs/macos-signing.md`. The error message
+  itself now explains how to restore access.
+
+  **One-time step on macOS:** this is the first signed version, so macOS sees
+  it as a new app. After installing it, open System Settings → Privacy &
+  Security → Local Network and switch SnipVault off and on (or allow it when
+  asked). Later updates keep the permission.
 
 ### Removed
 - **40 unused JS packages and 49 unused frontend files.** The app uses
