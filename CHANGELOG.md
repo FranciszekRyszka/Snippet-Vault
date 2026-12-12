@@ -14,6 +14,8 @@ ships.
 ## [Unreleased]
 
 ### Security
+- **Security policy** (`.github/SECURITY.md`): supported versions, how to
+  report a vulnerability privately through GitHub, and what is in scope.
 - **zod 3.25 → 4.6.7 (high).** Fixes memory exhaustion when validating
   oversized input.
 - **Sync server: auth rate limiting can no longer be bypassed or turned against

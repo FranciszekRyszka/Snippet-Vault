@@ -26,7 +26,7 @@ data/*.db-shm
 
 # Local notes / scratch
 ideas.md
-security.md
+/security.md
 plan.md
 implement.md
 improve.md
