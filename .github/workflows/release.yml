@@ -63,6 +63,16 @@ jobs:
               '3. Launch SnipVault from Applications as normal.',
               '',
               'You only need to do this once per install. Choose the **aarch64** `.dmg` for Apple Silicon (M1–M4) Macs, or the **x64** `.dmg` for Intel Macs.',
+              '',
+              '### 🍎 macOS: sync to a server on your local network',
+              '',
+              'Since v4.2.0 the macOS app is signed with a stable certificate, so the **Local Network** permission is kept across updates. Updating from **v4.1.0 or earlier**, macOS sees the signed app as new, so grant the permission once more:',
+              '',
+              '1. Open **System Settings → Privacy & Security → Local Network**.',
+              '2. Switch **SnipVault** off and on again (or allow it when macOS asks).',
+              '3. Restart SnipVault.',
+              '',
+              'Without this, sync to a server on your LAN fails with “No route to host (os error 65)”. Later updates keep the permission.',
             ].join('\n');
             const { data } = await github.rest.repos.createRelease({
               owner: context.repo.owner,
