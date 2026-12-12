@@ -38,6 +38,17 @@ services:
       SNIPVAULT_TRUST_PROXY: ${SNIPVAULT_TRUST_PROXY:-}
     volumes:
       - snipvault-data:/app/data
+    # Hardening: the app writes only to the data volume (plus Next.js's small
+    # page cache, kept in memory). Everything else is read-only, the process
+    # holds no Linux capabilities, and it can't gain privileges.
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+      - /app/.next/server/route-cache:size=64m,uid=1000,gid=1000
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     # Poll the DB-backed health endpoint. It's behind the token gate, so the
     # check sends the same token from the environment. Uses Node (always in the
     # image) instead of curl/wget, which the slim runtime image doesn't include.

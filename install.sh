@@ -82,6 +82,17 @@ services:
       SNIPVAULT_TOKEN: ${SNIPVAULT_TOKEN:-}
     volumes:
       - snipvault-data:/app/data
+    # Hardening: the app writes only to the data volume (plus Next.js's small
+    # page cache, kept in memory). Everything else is read-only, the process
+    # holds no Linux capabilities, and it can't gain privileges.
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+      - /app/.next/server/route-cache:size=64m,uid=1000,gid=1000
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health',{headers:{Authorization:'Bearer '+(process.env.SNIPVAULT_TOKEN||'')}}).then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 30s
