@@ -89,6 +89,16 @@ ships.
 - Desktop: date handling moved from the unmaintained `chrono` crate to `jiff`
   (already used by Tauri); stored timestamps are unchanged.
 
+### Fixed
+- **macOS: sync to a LAN server failing with "No route to host (os error 65)"**
+  ([#29](https://github.com/FranciszekRyszka/Snippet-Vault/issues/29)). The
+  cause is macOS's Local Network privacy control. The app was only ad-hoc
+  signed, so the permission silently stopped applying after an update. The
+  release workflow can now sign macOS builds with a stable (self-signed)
+  certificate so the permission survives updates; see
+  `docs/macos-signing.md`. Until then, the error message itself now explains
+  how to restore access.
+
 ### Removed
 - **40 unused JS packages and 49 unused frontend files.** The app uses
   three of the generated shadcn/ui components (`command`, `dialog`,
