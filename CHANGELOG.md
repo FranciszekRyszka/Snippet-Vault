@@ -13,6 +13,8 @@ ships.
 
 ## [Unreleased]
 
+## [4.2.0] — 2026-12-13
+
 ### Added
 - **Optional encryption of the local library** (Settings → Encryption). The
   database file is encrypted with SQLCipher (AES-256) using a random key kept
@@ -37,8 +39,6 @@ ships.
   base image's system packages show up in the repository's Security tab.
 - **Security policy** (`.github/SECURITY.md`): supported versions, how to
   report a vulnerability privately through GitHub, and what is in scope.
-- **zod 3.25 → 4.6.7 (high).** Fixes memory exhaustion when validating
-  oversized input.
 - **Sync server: auth rate limiting can no longer be bypassed or turned against
   you.** Failed logins were counted per client using `X-Forwarded-For`, which a
   client can set itself, so the limit could be dodged and a valid client could
@@ -77,7 +77,8 @@ ships.
 - **Dev tooling:** vitest 4.1.12 and vite 8.4.2 (path traversal and code
   injection in the vitest mocker, launch-editor command execution on Windows,
   `server.fs` bypasses); postcss-selector-parser 6.1.6 (CPU exhaustion).
-- **Desktop: bundled SQLite 3.53 → 3.55 (rusqlite 0.32 → 0.44).** Fixes
+- **Desktop: bundled SQLite 3.53 → 3.54.1 (rusqlite 0.32 → 0.44, now via
+  SQLCipher, see Changed).** Fixes
   CVE-2026-119375 (RUSTSEC-2026-0459): opening a crafted database file
   together with a mismatched `-wal` file could return leftover process memory
   in query results. Reachable through *Use existing database* and *Restore from
@@ -109,6 +110,9 @@ ships.
   and `quinn-udp` (receive-loop spin).
 
 ### Changed
+- Tauri 2.11 → 2.13 with its plugins (dialog 2.9, http 2.10, opener 2.7,
+  process 2.4, updater 2.14, global-shortcut 2.4), updated together on the Rust
+  and JS sides so their versions stay matched.
 - Dependency updates: Rust `dirs` 5 → 7.
 - Desktop: date handling moved from the unmaintained `chrono` crate to `jiff`
   (already used by Tauri); stored timestamps are unchanged.
@@ -143,9 +147,6 @@ ships.
   `@tailwindcss/postcss`, the now Rust-only `@tauri-apps/plugin-dialog` and
   `@tauri-apps/plugin-http`) are gone. Smaller install and attack surface; no
   behaviour change.
-- Tauri 2.11 → 2.13 with its plugins (dialog 2.9, http 2.10, opener 2.7,
-  process 2.4, updater 2.14, global-shortcut 2.4), updated together on the Rust
-  and JS sides so their versions stay matched.
 
 ## [4.1.0] — 2026-10-23
 
@@ -808,7 +809,8 @@ no sync-protocol change.
   syntax highlighting, and search — available as a Tauri desktop app and a
   Next.js web app over a shared SQLite schema.
 
-[Unreleased]: https://github.com/FranciszekRyszka/Snippet-Vault/compare/v4.1.0...HEAD
+[Unreleased]: https://github.com/FranciszekRyszka/Snippet-Vault/compare/v4.2.0...HEAD
+[4.2.0]: https://github.com/FranciszekRyszka/Snippet-Vault/compare/v4.1.0...v4.2.0
 [4.1.0]: https://github.com/FranciszekRyszka/Snippet-Vault/compare/v4.0.2...v4.1.0
 [4.0.2]: https://github.com/FranciszekRyszka/Snippet-Vault/compare/v4.0.1...v4.0.2
 [4.0.1]: https://github.com/FranciszekRyszka/Snippet-Vault/compare/v4.0.0...v4.0.1
