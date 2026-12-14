@@ -66,7 +66,7 @@ jobs:
               '',
               '### 🍎 macOS: sync to a server on your local network',
               '',
-              'Since v4.2.0 the macOS app is signed with a stable certificate, so the **Local Network** permission is kept across updates. Updating from **v4.1.0 or earlier**, macOS sees the signed app as new, so grant the permission once more:',
+              'Since v4.2.1 the macOS app is signed with a stable certificate, so the **Local Network** permission is kept across updates. Updating from **v4.2.0 or earlier**, macOS sees the signed app as new, so grant the permission once more:',
               '',
               '1. Open **System Settings → Privacy & Security → Local Network**.',
               '2. Switch **SnipVault** off and on again (or allow it when macOS asks).',
@@ -152,10 +152,10 @@ jobs:
       # that; it does not remove the Gatekeeper first-launch warning (that needs
       # a paid Developer ID + notarization). Setup: docs/macos-signing.md.
       # Without the secrets this step does nothing and the build stays ad-hoc
-      # signed; if importing fails, the release still builds (ad-hoc).
+      # signed. With them, a failed import fails the job: v4.2.0 shipped ad-hoc
+      # builds because a failure here was silently ignored.
       - name: Import macOS signing certificate (if configured)
         if: contains(matrix.platform, 'macos')
-        continue-on-error: true
         env:
           APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
           APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
@@ -202,6 +202,17 @@ jobs:
           # bundle lands on the same release and latest.json merges correctly.
           releaseId: ${{ needs.create-release.outputs.release_id }}
           args: ${{ matrix.args }}
+
+      # When a certificate was imported, make sure the app really carries it.
+      # A failure here stops the release before it is published.
+      - name: Verify macOS signature
+        if: contains(matrix.platform, 'macos') && env.APPLE_SIGNING_IDENTITY != ''
+        run: |
+          set -euo pipefail
+          app="$(ls -d src-tauri/target/*/release/bundle/macos/*.app | head -n 1)"
+          info="$(codesign -dv --verbose=2 "$app" 2>&1)"
+          echo "$info" | grep -E '^(Identifier|Authority|Signature|TeamIdentifier)=' || true
+          echo "$info" | grep -qxF "Authority=$APPLE_SIGNING_IDENTITY"
 
   publish:
     needs: [create-release, build]

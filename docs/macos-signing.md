@@ -47,8 +47,15 @@ needs a paid Apple Developer ID and notarization.
 
 The next tagged release signs both macOS builds with this certificate. Check
 the *Import macOS signing certificate* step in the release run. It must end by
-printing the identity. The step is allowed to fail without breaking the
-release, so on failure the build quietly falls back to ad-hoc signing.
+printing the identity. When the secrets are set, a failed import fails the
+macOS build, and the *Verify macOS signature* step checks that the built app
+carries the certificate, so the release isn't published with ad-hoc builds.
+Without the secrets, the build is ad-hoc signed as before.
+
+If the import fails with `MAC verification failed during PKCS12 import (wrong
+password?)`, the password secret doesn't match the `.p12`. A trailing newline
+is enough; set it with `gh secret set APPLE_CERTIFICATE_PASSWORD --body
+"$(cat <password file>)"`, which drops it.
 
 To confirm on a downloaded build:
 
