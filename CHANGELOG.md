@@ -13,6 +13,21 @@ ships.
 
 ## [Unreleased]
 
+## [4.2.1] — 2026-12-14
+
+### Fixed
+- **macOS: builds are now signed with a stable certificate** ([#29](https://github.com/FranciszekRyszka/Snippet-Vault/issues/29)),
+  so the Local Network permission survives updates; see
+  `docs/macos-signing.md`. 4.2.0 was meant to be the first signed version,
+  but its certificate import failed silently and it shipped ad-hoc signed.
+  The release build now fails if the certificate can't be imported, and
+  checks the signature of the built app before publishing.
+
+  **One-time step on macOS:** this is the first signed version, so macOS sees
+  it as a new app. After installing it, open System Settings → Privacy &
+  Security → Local Network and switch SnipVault off and on (or allow it when
+  asked). Later updates keep the permission.
+
 ## [4.2.0] — 2026-12-13
 
 ### Added
@@ -129,15 +144,11 @@ ships.
 - **macOS: sync to a LAN server failing with "No route to host (os error 65)"**
   ([#29](https://github.com/FranciszekRyszka/Snippet-Vault/issues/29)). The
   cause is macOS's Local Network privacy control. The app was only ad-hoc
-  signed, so the permission silently stopped applying after an update. macOS
-  builds are now signed with a stable (self-signed) certificate, so the
-  permission survives updates; see `docs/macos-signing.md`. The error message
-  itself now explains how to restore access.
-
-  **One-time step on macOS:** this is the first signed version, so macOS sees
-  it as a new app. After installing it, open System Settings → Privacy &
-  Security → Local Network and switch SnipVault off and on (or allow it when
-  asked). Later updates keep the permission.
+  signed, so the permission silently stopped applying after an update. The
+  error message now explains how to restore access. Signing the macOS builds
+  with a stable certificate was set up in this release, but importing the
+  certificate failed during the build and the failure was ignored, so the
+  4.2.0 macOS builds are still ad-hoc signed. Fixed in 4.2.1.
 
 ### Removed
 - **40 unused JS packages and 49 unused frontend files.** The app uses
@@ -809,7 +820,8 @@ no sync-protocol change.
   syntax highlighting, and search — available as a Tauri desktop app and a
   Next.js web app over a shared SQLite schema.
 
-[Unreleased]: https://github.com/FranciszekRyszka/Snippet-Vault/compare/v4.2.0...HEAD
+[Unreleased]: https://github.com/FranciszekRyszka/Snippet-Vault/compare/v4.2.1...HEAD
+[4.2.1]: https://github.com/FranciszekRyszka/Snippet-Vault/compare/v4.2.0...v4.2.1
 [4.2.0]: https://github.com/FranciszekRyszka/Snippet-Vault/compare/v4.1.0...v4.2.0
 [4.1.0]: https://github.com/FranciszekRyszka/Snippet-Vault/compare/v4.0.2...v4.1.0
 [4.0.2]: https://github.com/FranciszekRyszka/Snippet-Vault/compare/v4.0.1...v4.0.2
